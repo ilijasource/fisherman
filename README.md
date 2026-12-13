@@ -1,2 +1,124 @@
-# fisherman
-job fishing assistant at your service
+# 🎣 Fisherman: your personal job board
+
+Fisherman searches free job sources every morning and keeps only the jobs that fit you:
+
+- **the right titles**: your title plus similar titles and one seniority level up and down (Claude suggests them, you tick the ones you want);
+- **the right place**:
+  - remote worldwide;
+  - remote in your region (e.g. "Remote - EMEA");
+  - remote in a neighbouring country;
+  - any on-site, hybrid or remote job located in your country;
+- **fresh**: posted in the last 30 days.
+
+New matches land in a simple tracker (New → Saved → Applied → Interview → Offer / Rejected) and in a daily email.
+
+> This repository is a **template**. Everyone, including the author, makes their **own private copy**, so your CV, job list and keys are never public.
+
+---
+
+## How it works
+
+```
+Setup wizard (once)
+  1. Job title or CV  → Claude suggests related titles (−1 / same / +1 level)
+  2. Country          → continent, sub-region, neighbours (built-in data) + main cities (Claude)
+  3. Sources          → free boards + niche boards Claude picks for your field + Google X-Ray searches
+  4. Schedule & email
+
+Every morning (GitHub Actions, free)
+  collect → remove duplicates → title check → ≤30 days old → remote / hybrid / on-site + location check
+          → save to data/jobs.json in your private repo → email digest
+```
+
+**Rules first, AI second.** Keyword rules decide most jobs for free. Only unclear ones (e.g. an ad that just says "Remote") go to Claude's cheapest model in one batch. A typical month costs well under $1 in Claude API usage. If Claude isn't available, unclear jobs are kept and marked ⚠️ *needs review*.
+
+### Where the jobs come from (all free)
+
+| Source | What it is |
+|---|---|
+| Himalayas, Remotive, Jobicy, Remote OK, We Work Remotely, Working Nomads | Remote job boards with free public APIs / RSS |
+| Arbeitnow | Europe-focused jobs API |
+| **Company watchlist** | Company career boards on Greenhouse, Lever, Ashby, Workable and SmartRecruiters. These have free public APIs with real posting dates and remote/hybrid flags. Usually the best source. |
+| **Weekly discovery** (optional) | Runs a few Google X-Ray searches through [Serper](https://serper.dev) (2,500 free searches at signup) to *find* hiring companies and add them to your watchlist. 40 searches a week makes the free credits last about a year. |
+| Hacker News "Who is hiring?" | Monthly thread, good for tech/startups |
+| Niche RSS boards | Picked for your field (e.g. Python.org jobs, design boards). Add your own in `sources/registry.yaml`. |
+| Adzuna (optional) | Free API key, jobs located in ~19 countries |
+| **X-Ray searches page** | Ready-to-click Google searches (with the *Past month* filter) for manual digging, including LinkedIn, Recruitee, Teamtailor, Personio, Wellfound |
+
+**About "Past month" in Google:** the `tbs=qdr:m` filter (Tools → Any time → Past month) is used both by the clickable links and the weekly discovery. Google applies it to when it *last saw the page*, not when the job was posted. Fisherman therefore also reads the real posting date from the job page (`datePosted`). If a page has no date, the job is removed 30 days after Fisherman first saw it.
+
+---
+
+## Set up your own copy (about 20 minutes, no coding)
+
+### 1. Make a private copy
+1. On this repo's GitHub page, click **Use this template → Create a new repository**.
+2. Choose **Private**, then click **Create repository**.
+
+### 2. Get your keys
+| Key | Where | Needed? |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | [console.anthropic.com](https://console.anthropic.com) → API keys | Yes (setup + daily checks, cents per month) |
+| `GMAIL_ADDRESS` + `GMAIL_APP_PASSWORD` | Google Account → Security → 2-Step Verification → **App passwords** | For the email digest |
+| `SERPER_API_KEY` | [serper.dev](https://serper.dev) (free signup credits) | Optional: weekly company discovery |
+| `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | [developer.adzuna.com](https://developer.adzuna.com) | Optional: country jobs |
+| `GH_TOKEN` | GitHub → Settings → Developer settings → **Fine-grained tokens**. Pick *only your private Fisherman repo*, permission **Contents: Read and write** | For the hosted app (step 4) |
+
+### 3. Add the keys for the daily search
+In **your private repo**, go to **Settings → Secrets and variables → Actions → New repository secret**. Add `ANTHROPIC_API_KEY`, `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, and the optional ones if you have them.
+
+### 4. Open the app (choose one)
+
+**A) In the browser with Streamlit Community Cloud (recommended).** Nothing to install, and it works on your phone.
+1. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+2. Click **Create app**, pick your private repo and branch, and set the main file to `app.py`.
+3. Under **Advanced settings → Secrets**, paste in:
+   ```toml
+   ANTHROPIC_API_KEY = "sk-ant-..."
+   GH_TOKEN = "github_pat_..."
+   GH_REPO = "your-username/your-private-repo"
+   ```
+4. Deploy. Then, in the app's **Settings → Sharing**, make sure **only you** can view it.
+
+   The app saves your changes (statuses, notes, settings) back to your private repo through `GH_TOKEN`. If your repo is ever public, the app shows a red warning.
+
+**B) On your own computer (advanced).**
+```bash
+git clone https://github.com/your-username/your-private-repo.git
+cd your-private-repo
+pip install -r requirements.txt
+cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # fill in ANTHROPIC_API_KEY; leave GH_* empty
+streamlit run app.py
+```
+When running locally, the app writes to the `data/` folder on your computer. Commit and push it (`git add data && git commit -m "my setup" && git push`) so the daily search sees your setup. Pull before you open the app to get the latest jobs.
+
+### 5. Run the setup wizard
+Open the app, then go through **Setup wizard** → job title or CV → country → sources → schedule. Click **Save**.
+
+### 6. First search
+In GitHub, go to **Actions → Daily job search → Run workflow**. After that it runs every morning at the hour you picked. You can also click **Run search now** in the app's Settings page.
+
+---
+
+## Good to know
+- **GitHub Actions minutes:** the workflow wakes up every hour (GitHub can't schedule in your timezone) and only searches once a day, at your hour. That is about 720 minutes a month, within the 2,000 free minutes for private repos.
+- **Hide forever:** set a job's status to `hidden` and it never comes back.
+- **Broken source?** Settings → *Source health* shows how many jobs each source returned last run and any errors.
+- **Your data:** `data/profile.json`, `data/jobs.json`, `data/watchlist.json`, `data/state.json`. They are plain JSON in your private repo, so you can open them in GitHub.
+- **Be a good citizen:** these sources are free. Fisherman makes a handful of requests a day and links back to the original job ad. Don't turn the schedule up to "every minute".
+
+## For developers
+```bash
+pip install -r requirements.txt
+pytest                                                   # unit tests
+python -m fisherman.pipeline.run_daily --dry-run         # live run, prints matches, saves nothing
+python -m fisherman.pipeline.run_daily --only himalayas,ats_watchlist --dry-run
+```
+Code map:
+- `fisherman/setup/`: CV parsing, title suggestions, location, search strategy
+- `fisherman/collectors/`: one parser per source
+- `fisherman/pipeline/`: dedupe, freshness, title and location rules, and the daily orchestrator
+- `views/`: Streamlit pages
+- `sources/registry.yaml`: the list of job boards
+
+Models: setup uses `claude-opus-5-5` (a few calls, once) and daily checks use `claude-haiku-5-5`. Override them with the `FISHERMAN_SETUP_MODEL` / `FISHERMAN_DAILY_MODEL` environment variables.
