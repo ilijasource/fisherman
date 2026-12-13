@@ -1,0 +1,70 @@
+name: Daily job search
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # wakes every hour; the gate step runs the search once a day at YOUR local hour
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run now, ignoring the schedule"
+        type: boolean
+        default: true
+      force_discovery:
+        description: "Also run company discovery (uses Serper credits)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-search
+  cancel-in-progress: false
+
+jobs:
+  search:
+    # The public template itself never runs searches; only your private copy does.
+    if: ${{ !github.event.repository.is_template }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Is it time?
+        id: gate
+        env:
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: python -m fisherman.gate
+
+      - name: Install
+        if: steps.gate.outputs.run == 'true'
+        run: pip install -q -r requirements.txt
+
+      - name: Search
+        if: steps.gate.outputs.run == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python -m fisherman.pipeline.run_daily ${{ (github.event_name == 'workflow_dispatch' && inputs.force_discovery) && '--force-discovery' || '' }}
+
+      - name: Save results
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          git config user.name "fisherman-bot"
+          git config user.email "fisherman-bot@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet && exit 0
+          git commit -m "Daily search $(date -u +%Y-%m-%d)"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push && exit 0
+            sleep 5
+          done
+          exit 1

@@ -1,0 +1,154 @@
+# Fisherman source registry
+#
+# "builtin" sources run for everyone (each can be switched off in Settings).
+# "niche" sources are extra feeds picked per profile (Claude suggests them in
+# the setup wizard; you can also tick/untick them in Settings).
+#
+# Want to add a board? Copy an entry, give it a unique id, and set:
+#   type: rss  -> url must be an RSS/Atom feed
+#   industries / roles: free-text tags that help Claude pick it
+#   remote: true if every job on the board is remote
+#
+# Sources can change or disappear. Settings → "Source health" shows how many
+# jobs each one returned last run, so you can spot broken feeds.
+
+builtin:
+  - id: himalayas
+    name: Himalayas (remote jobs API)
+    remote: true
+  - id: remotive
+    name: Remotive (remote jobs API, 24h delay)
+    remote: true
+  - id: jobicy
+    name: Jobicy (remote jobs API)
+    remote: true
+  - id: remoteok
+    name: Remote OK (JSON feed)
+    remote: true
+  - id: arbeitnow
+    name: Arbeitnow (Europe-focused jobs API)
+    remote: false
+  - id: weworkremotely
+    name: We Work Remotely (all jobs RSS)
+    remote: true
+  - id: ats_watchlist
+    name: Company watchlist (Greenhouse, Lever, Ashby, Workable, SmartRecruiters)
+    remote: false
+  - id: serper_discovery
+    name: Weekly company discovery via Google X-Ray (needs free Serper key)
+    remote: false
+  - id: adzuna
+    name: Adzuna (country jobs, needs free API key)
+    remote: false
+
+niche:
+  - id: wwr-programming
+    name: We Work Remotely - Programming
+    type: rss
+    url: https://weworkremotely.com/categories/remote-programming-jobs.rss
+    industries: [tech, software]
+    roles: [software engineer, developer, backend, frontend, full stack, mobile]
+    remote: true
+  - id: wwr-devops
+    name: We Work Remotely - DevOps & Sysadmin
+    type: rss
+    url: https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss
+    industries: [tech, software]
+    roles: [devops, sre, platform engineer, cloud engineer, sysadmin]
+    remote: true
+  - id: wwr-design
+    name: We Work Remotely - Design
+    type: rss
+    url: https://weworkremotely.com/categories/remote-design-jobs.rss
+    industries: [tech, design]
+    roles: [product designer, ux designer, ui designer, graphic designer]
+    remote: true
+  - id: wwr-product
+    name: We Work Remotely - Product
+    type: rss
+    url: https://weworkremotely.com/categories/remote-product-jobs.rss
+    industries: [tech]
+    roles: [product manager, product owner]
+    remote: true
+  - id: wwr-support
+    name: We Work Remotely - Customer Support
+    type: rss
+    url: https://weworkremotely.com/categories/remote-customer-support-jobs.rss
+    industries: [tech, saas]
+    roles: [customer support, customer success, support engineer]
+    remote: true
+  - id: wwr-sales-marketing
+    name: We Work Remotely - Sales & Marketing
+    type: rss
+    url: https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss
+    industries: [tech, saas]
+    roles: [sales, marketing, growth, account executive, sdr]
+    remote: true
+  - id: wwr-management-finance
+    name: We Work Remotely - Management & Finance
+    type: rss
+    url: https://weworkremotely.com/categories/remote-management-and-finance-jobs.rss
+    industries: [tech, finance]
+    roles: [manager, finance, operations, hr, recruiter, people]
+    remote: true
+  - id: hn-whoishiring
+    name: Hacker News "Who is hiring?" (monthly thread)
+    type: hn
+    industries: [tech, startups, software]
+    roles: [software engineer, data, ml, devops, product, design, founding engineer]
+    remote: false
+  - id: python-org
+    name: Python.org job board
+    type: rss
+    url: https://www.python.org/jobs/feed/rss/
+    industries: [tech, software]
+    roles: [python developer, backend, data engineer]
+    remote: false
+  - id: larajobs
+    name: LaraJobs (Laravel / PHP)
+    type: rss
+    url: https://larajobs.com/feed
+    industries: [tech, software]
+    roles: [php developer, laravel developer, backend, full stack]
+    remote: false
+  - id: authentic-jobs
+    name: Authentic Jobs (design & creative tech)
+    type: rss
+    url: https://authenticjobs.com/feed/
+    industries: [tech, design, creative]
+    roles: [designer, frontend developer, creative]
+    remote: false
+  - id: remoteok-dev
+    name: Remote OK - Dev tag
+    type: rss
+    url: https://remoteok.com/remote-dev-jobs.rss
+    industries: [tech, software]
+    roles: [developer, software engineer]
+    remote: true
+  - id: remoteok-design
+    name: Remote OK - Design tag
+    type: rss
+    url: https://remoteok.com/remote-design-jobs.rss
+    industries: [tech, design]
+    roles: [designer, ux, ui]
+    remote: true
+  - id: remoteok-marketing
+    name: Remote OK - Marketing tag
+    type: rss
+    url: https://remoteok.com/remote-marketing-jobs.rss
+    industries: [tech, marketing]
+    roles: [marketing, growth, content, seo]
+    remote: true
+  - id: remoteok-recruiter
+    name: Remote OK - Recruiter tag
+    type: rss
+    url: https://remoteok.com/remote-recruiter-jobs.rss
+    industries: [tech, hr]
+    roles: [recruiter, talent acquisition, sourcer, hr]
+    remote: true
+  - id: workingnomads
+    name: Working Nomads (remote jobs API)
+    type: workingnomads
+    industries: [tech, marketing, design, management]
+    roles: [developer, designer, marketing, management, sales, support]
+    remote: true
