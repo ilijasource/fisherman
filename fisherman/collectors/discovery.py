@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from ..models import Job, WatchCompany, iso, utcnow
+from ..pipeline.salary import set_salary
 from ..setup.strategy import discovery_queries
 from .base import Context, get_json, parse_date, strip_html
 
@@ -136,16 +137,26 @@ def hn_whoishiring(ctx: Context) -> list[Job]:
 ADZUNA_COUNTRIES = {"GB", "US", "AT", "AU", "BE", "BR", "CA", "CH", "DE", "ES", "FR", "IN", "IT", "MX", "NL", "NZ", "PL", "SG", "ZA"}
 
 
-def parse_adzuna(data: dict) -> list[Job]:
-    return [Job(
-        title=strip_html(j.get("title", ""), 200),
-        company=(j.get("company") or {}).get("display_name", ""),
-        url=j.get("redirect_url", ""),
-        source="adzuna",
-        location_raw=(j.get("location") or {}).get("display_name", ""),
-        description=strip_html(j.get("description")),
-        posted_at=parse_date(j.get("created")),
-    ) for j in data.get("results", [])]
+ADZUNA_CURRENCY = {"GB": "GBP", "US": "USD", "AU": "AUD", "BR": "BRL", "CA": "CAD", "CH": "CHF", "IN": "INR",
+                   "MX": "MXN", "NZ": "NZD", "PL": "PLN", "SG": "SGD", "ZA": "ZAR"}  # the rest use EUR
+
+
+def parse_adzuna(data: dict, country: str = "") -> list[Job]:
+    out = []
+    for j in data.get("results", []):
+        out.append(Job(
+            title=strip_html(j.get("title", ""), 200),
+            company=(j.get("company") or {}).get("display_name", ""),
+            url=j.get("redirect_url", ""),
+            source="adzuna",
+            location_raw=(j.get("location") or {}).get("display_name", ""),
+            description=strip_html(j.get("description")),
+            posted_at=parse_date(j.get("created")),
+        ))
+        if str(j.get("salary_is_predicted", "0")) != "1":   # skip Adzuna's own estimates
+            set_salary(out[-1], j.get("salary_min"), j.get("salary_max"),
+                       ADZUNA_CURRENCY.get(country.upper(), "EUR") if country else "", "year")
+    return out
 
 
 def adzuna(ctx: Context) -> list[Job]:
@@ -158,5 +169,5 @@ def adzuna(ctx: Context) -> list[Job]:
         data = get_json(ctx, f"https://api.adzuna.com/v1/api/jobs/{cc.lower()}/search/1",
                         params={"app_id": app_id, "app_key": app_key, "what_phrase": kw,
                                 "max_days_old": ctx.max_age_days, "results_per_page": 50, "sort_by": "date"})
-        jobs += parse_adzuna(data)
+        jobs += parse_adzuna(data, cc)
     return jobs

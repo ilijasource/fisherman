@@ -5,6 +5,7 @@ import os
 
 import streamlit as st
 
+from .models import Profile
 from .storage import GitHubStorage, Storage, get_storage
 
 SECRET_KEYS = ["ANTHROPIC_API_KEY", "SERPER_API_KEY", "ADZUNA_APP_ID", "ADZUNA_APP_KEY",
@@ -47,3 +48,49 @@ def need_claude() -> bool:
         st.warning("Add your `ANTHROPIC_API_KEY` to the app secrets to use the AI steps (see README).")
         return False
     return True
+
+
+def dealbreaker_inputs(profile: Profile, prefix: str, country_code: str | None = None) -> None:
+    """The 'what could rule a job out' questions (setup wizard and settings).
+
+    Answers are only used to flag jobs, never to hide them."""
+    from .pipeline.dealbreakers import LANGUAGES, default_languages
+    from .pipeline.salary import CODES
+    from .setup import location as locmod
+
+    cc = country_code or profile.location.country_code
+    if country_code and country_code != profile.location.country_code:   # wizard: a new country was picked
+        profile.work_rights = [country_code]
+        profile.languages = default_languages(country_code)
+    langs = list(LANGUAGES)
+    current = profile.languages if profile.languages != ["English"] else default_languages(cc)
+    profile.languages = st.multiselect(
+        "Languages you can work in", langs, default=[l for l in current if l in langs], key=f"{prefix}_langs_{cc}",
+        help="Ads that require another language (e.g. 'fluent German') get a flag.")
+
+    names = locmod.country_names()
+    label_of = {code: name for name, code in names}
+    options = ["EU"] + [code for _, code in names]
+    rights = profile.work_rights or ([cc] if cc else [])
+    profile.work_rights = st.multiselect(
+        "Where you are allowed to work (citizenship or work permit)", options,
+        default=[r for r in rights if r in options], key=f"{prefix}_rights_{cc}",
+        format_func=lambda c: "Anywhere in the EU / EEA (EU citizen)" if c == "EU" else label_of.get(c, c),
+        help="Ads that say 'must be authorised to work in …' somewhere else get a flag. EU citizens are "
+             "covered for the whole EU/EEA and Switzerland automatically.")
+    c1, c2 = st.columns(2)
+    profile.open_to_relocation = c1.toggle("I'm open to relocating", value=profile.open_to_relocation,
+                                           key=f"{prefix}_reloc")
+    profile.has_clearance = c2.toggle("I hold a security clearance", value=profile.has_clearance,
+                                      key=f"{prefix}_clear")
+
+    c1, c2, c3 = st.columns([2, 1, 1])
+    profile.salary_floor = int(c1.number_input(
+        "Lowest salary you'd accept (0 = off)", 0, 10_000_000, int(profile.salary_floor), step=1000,
+        key=f"{prefix}_floor",
+        help="Jobs that state a lower salary in the same currency get a flag. Other currencies are not compared."))
+    profile.salary_currency = c2.selectbox("Currency", CODES,
+                                           index=CODES.index(profile.salary_currency) if profile.salary_currency in CODES else 0,
+                                           key=f"{prefix}_cur")
+    profile.salary_period = c3.selectbox("Per", ["year", "month"], index=0 if profile.salary_period == "year" else 1,
+                                         key=f"{prefix}_per")

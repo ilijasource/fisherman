@@ -18,7 +18,7 @@ from ..collectors.base import Context, make_http
 from ..models import Job, iso, utcnow
 from ..setup.strategy import registry
 from ..storage import Storage, get_storage
-from . import classify_location, title_match
+from . import classify_location, dealbreakers, feedback, scheduling, title_match
 from .dedupe import dedupe
 from .freshness import fill_missing_dates, is_fresh
 
@@ -30,7 +30,6 @@ BUILTIN: dict[str, Callable[[Context], list[Job]]] = {
     "remotive": remote_boards.remotive,
     "jobicy": remote_boards.jobicy,
     "remoteok": remote_boards.remoteok,
-    "arbeitnow": remote_boards.arbeitnow,
     "weworkremotely": remote_boards.weworkremotely,
     "ats_watchlist": ats.watchlist,
     "adzuna": discovery.adzuna,
@@ -38,6 +37,7 @@ BUILTIN: dict[str, Callable[[Context], list[Job]]] = {
 SECRET_NAMES = ["ANTHROPIC_API_KEY", "SERPER_API_KEY", "ADZUNA_APP_ID", "ADZUNA_APP_KEY",
                 "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD"]
 FORGET_REJECTED_AFTER_DAYS = 45
+SAVED_DESCRIPTION = 2500   # characters of the ad kept in jobs.json (the scan reads the full text)
 
 
 def search_keywords(selected: list[str], limit: int = 6) -> list[str]:
@@ -79,30 +79,59 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
     jobs = storage.load_jobs()
     watch = storage.load_watchlist()
     secrets = {k: os.environ.get(k, "") for k in SECRET_NAMES}
+    now = utcnow()
+    runs: list[dict] = state.setdefault("runs", [])
 
     http = make_http()
     ctx = Context(profile=profile, http=http, keywords=search_keywords(profile.selected_titles),
-                  watchlist=watch, state=state, secrets=secrets, max_age_days=profile.max_age_days)
+                  watchlist=watch, state=state, secrets=secrets, max_age_days=profile.max_age_days, now=now)
 
     collectors = {k: v for k, v in BUILTIN.items() if k not in profile.disabled_sources}
     collectors.update(niche_collectors(profile.niche_sources))
     if only:
         collectors = {k: v for k, v in collectors.items() if k in only}
+    # Quiet sources (nothing kept in 30 days) only run once a week.
+    sleeping = [k for k in collectors if not scheduling.source_due(k, runs, profile, now)]
+    collectors = {k: v for k, v in collectors.items() if k not in sleeping}
+
+    rules = title_match.TitleRules(profile.selected_titles, profile.title_groups.negative_keywords)
 
     # ---- 1. collect -------------------------------------------------------
     raw: list[Job] = []
+    origin: dict[str, str] = {}                      # job id -> collector name
+    per_source: dict[str, dict] = {}
     health = state.setdefault("source_health", {})
     for name, fn in collectors.items():
         try:
             found = fn(ctx)
-            health[name] = {"count": len(found), "error": "", "at": iso(utcnow())}
+            health[name] = {"count": len(found), "error": "", "at": iso(now)}
+            per_source[name] = {"collected": len(found), "title": 0, "kept": 0, "undated": 0, "error": ""}
+            for j in found:
+                origin.setdefault(j.id, name)
             raw += found
             log.info("%-18s %4d jobs", name, len(found))
         except Exception as e:  # noqa: BLE001 - a broken source must not stop the run
-            health[name] = {"count": 0, "error": f"{type(e).__name__}: {str(e)[:200]}", "at": iso(utcnow())}
+            err = f"{type(e).__name__}: {str(e)[:200]}"
+            health[name] = {"count": 0, "error": err, "at": iso(now)}
+            per_source[name] = {"collected": 0, "title": 0, "kept": 0, "undated": 0, "error": err}
             log.warning("%-18s FAILED: %s", name, e)
 
+    # Title check on everything collected (cheap rules): per-source quality, and
+    # which watched companies still post jobs that fit you.
+    title_hit: set[str] = set()
+    for j in raw:
+        if j.id in title_hit or not j.title:
+            continue
+        if rules.check(j.title)[0] == "match":
+            title_hit.add(j.id)
+            if origin.get(j.id) in per_source:
+                per_source[origin[j.id]]["title"] += 1
+            key = ctx.origin.get(j.id)
+            if key and key in watch:
+                watch[key].last_match_at = iso(now)
+
     stats = {"collected": len(raw)}
+    dropped = {"title": 0, "too_old": 0, "location": 0}
 
     # ---- 2. skip known / hidden / previously rejected ----------------------
     rejected: dict[str, str] = state.setdefault("rejected", {})
@@ -112,17 +141,17 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
     candidates = dedupe(fresh_raw, jobs)
     stats["new_unique"] = len(candidates)
 
-    def reject(j: Job) -> None:
-        rejected[j.id] = iso(utcnow())
+    def reject(j: Job, why: str) -> None:
+        rejected[j.id] = iso(now)
+        dropped[why] += 1
 
     # Cheap early cut: jobs whose source date is already too old (undated ones wait for step 4).
     dated_ok = []
     for j in candidates:
-        (dated_ok.append(j) if (not j.posted_at or is_fresh(j, profile.max_age_days)) else reject(j))
+        (dated_ok.append(j) if (not j.posted_at or is_fresh(j, profile.max_age_days)) else reject(j, "too_old"))
     candidates = dated_ok
 
     # ---- 3. title ------------------------------------------------------------
-    rules = title_match.TitleRules(profile.selected_titles, profile.title_groups.negative_keywords)
     matched, borderline = [], []
     for j in candidates:
         verdict, title = rules.check(j.title)
@@ -133,7 +162,7 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
             j.title_match = title
             borderline.append(j)
         else:
-            reject(j)
+            reject(j, "title")
     if borderline and claude.available():
         decided = title_match.ai_decide(borderline, profile.selected_titles)
         for j in borderline:
@@ -141,17 +170,17 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
                 j.title_match = decided[j.id]
                 matched.append(j)
             else:
-                reject(j)
+                reject(j, "title")
     else:
         for j in borderline:
-            reject(j)
+            reject(j, "title")
     stats["title_matched"] = len(matched)
 
     # ---- 4. freshness (≤ N days) ------------------------------------------
     fill_missing_dates(matched, http)
     fresh = []
     for j in matched:
-        (fresh.append(j) if is_fresh(j, profile.max_age_days) else reject(j))
+        (fresh.append(j) if is_fresh(j, profile.max_age_days) else reject(j, "too_old"))
     stats["fresh"] = len(fresh)
 
     # ---- 5. location / work type -------------------------------------------
@@ -165,7 +194,7 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
         elif v == "unclear":
             unclear.append(j)
         else:
-            reject(j)
+            reject(j, "location")
     if unclear:
         decided = classify_location.ai_decide(unclear, profile.location) if claude.available() else {}
         for j in unclear:
@@ -174,7 +203,7 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
                 j.eligible = True
                 keep.append(j)
             elif verdict is False:
-                reject(j)
+                reject(j, "location")
             else:  # nobody could decide: show it, flagged
                 j.eligible = True
                 j.needs_review = True
@@ -182,27 +211,50 @@ def run(storage: Storage, *, dry_run: bool = False, send_email: bool = True,
                 keep.append(j)
     stats["new_matches"] = len(keep)
 
-    # ---- 6. merge + housekeeping -------------------------------------------
+    # ---- 6. deal-breaker flags (never drop a job) --------------------------
+    flag_counts: dict[str, int] = {}
+    for j in keep:
+        j.flags = dealbreakers.scan(j, profile)
+        for f in j.flags:
+            flag_counts[f.kind] = flag_counts.get(f.kind, 0) + 1
+        j.description = j.description[:SAVED_DESCRIPTION]
+        src = per_source.get(origin.get(j.id, ""))
+        if src is not None:
+            src["kept"] += 1
+            if j.date_source == "first_seen":
+                src["undated"] += 1
+    stats["flagged"] = sum(1 for j in keep if j.flags)
+
+    # ---- 7. merge + housekeeping -------------------------------------------
     for j in keep:
         jobs[j.id] = j
-    cutoff = utcnow() - timedelta(days=profile.max_age_days)
+    cutoff = now - timedelta(days=profile.max_age_days)
     for jid, j in list(jobs.items()):
         if j.status == "hidden":
+            feedback.record_release(state, j, now)
             hidden.append(jid)
             del jobs[jid]
         elif j.status == "new" and datetime.fromisoformat(j.effective_date) < cutoff:
-            rejected[jid] = iso(utcnow())  # expired, never re-add
+            rejected[jid] = iso(now)  # expired, never re-add
             del jobs[jid]
-    forget_before = utcnow() - timedelta(days=FORGET_REJECTED_AFTER_DAYS)
+    forget_before = now - timedelta(days=FORGET_REJECTED_AFTER_DAYS)
     state["rejected"] = {k: v for k, v in rejected.items() if datetime.fromisoformat(v) >= forget_before}
     state["hidden"] = sorted(set(hidden))
-    state["last_run"] = iso(utcnow())
+    state["last_run"] = iso(now)
     state["last_stats"] = stats
+    scheduling.add_run(state, {
+        "at": iso(now), "stages": dict(stats), "sources": per_source, "sleeping": sleeping,
+        "dropped": dropped, "flags": flag_counts,
+        "undated": sum(1 for j in keep if j.date_source == "first_seen"),
+        "companies_polled": sum(1 for c in watch.values() if c.last_polled == iso(now)),
+        "companies_sleeping": sum(1 for c in watch.values() if scheduling.company_sleeping(c, profile, now)),
+    })
 
     log.info("stats: %s", stats)
     if dry_run:
         for j in keep[:40]:
-            print(f"  + [{j.work_type:7}] {j.title} @ {j.company} | {j.location_scope} | {j.source} | {j.effective_date[:10]}")
+            print(f"  + [{j.work_type:7}] {j.title} @ {j.company} | {j.location_scope} | {j.source} | {j.effective_date[:10]}"
+                  + (f" | flags: {', '.join(f.kind for f in j.flags)}" if j.flags else ""))
         return {"status": "dry_run", "stats": stats, "new": keep}
 
     storage.save_watchlist(watch, "Daily run: watchlist")

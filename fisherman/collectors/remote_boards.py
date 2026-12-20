@@ -6,6 +6,7 @@ import logging
 import feedparser
 
 from ..models import Job
+from ..pipeline.salary import set_salary
 from .base import Context, get_json, parse_date, strip_html
 
 log = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ def parse_himalayas(data: dict) -> list[Job]:
             tags=list(j.get("categories") or [])[:8],
             salary=_salary(j.get("minSalary"), j.get("maxSalary"), j.get("currency"), j.get("salaryPeriod")),
         ))
+        set_salary(out[-1], j.get("minSalary"), j.get("maxSalary"), j.get("currency"), j.get("salaryPeriod"))
     return out
 
 
@@ -69,18 +71,22 @@ def remotive(ctx: Context) -> list[Job]:
 
 # ---------------------------------------------------------------- Jobicy
 def parse_jobicy(data: dict) -> list[Job]:
-    return [Job(
-        title=j.get("jobTitle", ""),
-        company=j.get("companyName", ""),
-        url=j.get("url", ""),
-        source="jobicy",
-        location_raw="Remote - " + (j.get("jobGeo") or "Anywhere"),
-        description=strip_html(j.get("jobDescription") or j.get("jobExcerpt")),
-        posted_at=parse_date(j.get("pubDate")),
-        remote_hint=True,
-        tags=list(j.get("jobIndustry") or [])[:8],
-        salary=_salary(j.get("salaryMin"), j.get("salaryMax"), j.get("salaryCurrency"), j.get("salaryPeriod")),
-    ) for j in data.get("jobs", [])]
+    out = []
+    for j in data.get("jobs", []):
+        out.append(Job(
+            title=j.get("jobTitle", ""),
+            company=j.get("companyName", ""),
+            url=j.get("url", ""),
+            source="jobicy",
+            location_raw="Remote - " + (j.get("jobGeo") or "Anywhere"),
+            description=strip_html(j.get("jobDescription") or j.get("jobExcerpt")),
+            posted_at=parse_date(j.get("pubDate")),
+            remote_hint=True,
+            tags=list(j.get("jobIndustry") or [])[:8],
+            salary=_salary(j.get("salaryMin"), j.get("salaryMax"), j.get("salaryCurrency"), j.get("salaryPeriod")),
+        ))
+        set_salary(out[-1], j.get("salaryMin"), j.get("salaryMax"), j.get("salaryCurrency"), j.get("salaryPeriod"))
+    return out
 
 
 def jobicy(ctx: Context) -> list[Job]:
@@ -106,38 +112,12 @@ def parse_remoteok(data: list) -> list[Job]:
             tags=list(j.get("tags") or [])[:8],
             salary=_salary(j.get("salary_min"), j.get("salary_max"), "USD", "annual"),
         ))
+        set_salary(out[-1], j.get("salary_min"), j.get("salary_max"), "USD", "year")
     return out
 
 
 def remoteok(ctx: Context) -> list[Job]:
     return parse_remoteok(get_json(ctx, "https://remoteok.com/api"))
-
-
-# ---------------------------------------------------------------- Arbeitnow
-def parse_arbeitnow(data: dict) -> list[Job]:
-    out = []
-    for j in data.get("data", []):
-        remote = bool(j.get("remote"))
-        loc = j.get("location") or ""
-        out.append(Job(
-            title=j.get("title", ""),
-            company=j.get("company_name", ""),
-            url=j.get("url", ""),
-            source="arbeitnow",
-            location_raw=("Remote - " + loc) if remote else loc,
-            description=strip_html(j.get("description")),
-            posted_at=parse_date(j.get("created_at")),
-            remote_hint=remote or None,
-            tags=list(j.get("tags") or [])[:8],
-        ))
-    return out
-
-
-def arbeitnow(ctx: Context) -> list[Job]:
-    jobs: list[Job] = []
-    for page in (1, 2, 3):
-        jobs += parse_arbeitnow(get_json(ctx, "https://www.arbeitnow.com/api/job-board-api", params={"page": page}))
-    return jobs
 
 
 # ---------------------------------------------------------------- RSS (WWR and niche boards)

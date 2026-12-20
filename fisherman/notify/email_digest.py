@@ -6,6 +6,8 @@ import smtplib
 from email.message import EmailMessage
 
 from ..models import Job, Profile
+from ..pipeline.dealbreakers import FLAG_LABELS
+from ..pipeline.salary import salary_text
 
 GROUPS = [("remote", "🌍 Remote"), ("hybrid", "🏢 Hybrid"), ("onsite", "📍 On-site"), ("unknown", "❔ Unclear")]
 
@@ -13,6 +15,10 @@ GROUPS = [("remote", "🌍 Remote"), ("hybrid", "🏢 Hybrid"), ("onsite", "📍
 def render(profile: Profile, jobs: list[Job]) -> tuple[str, str]:
     subject = f"Fisherman: {len(jobs)} new job{'s' if len(jobs) != 1 else ''} for {profile.seed_title or 'you'}"
     parts = [f"<h2 style='font-family:sans-serif'>{len(jobs)} new matching jobs</h2>"]
+    flagged = sum(1 for j in jobs if j.flags)
+    if flagged:
+        parts.append(f"<p style='font-family:sans-serif;color:#c2410c'>🟠 {flagged} of them mention something that may "
+                     f"rule you out (work permit, language, salary…) - check the orange lines.</p>")
     for key, label in GROUPS:
         group = [j for j in jobs if j.work_type == key]
         if not group:
@@ -20,10 +26,17 @@ def render(profile: Profile, jobs: list[Job]) -> tuple[str, str]:
         parts.append(f"<h3 style='font-family:sans-serif'>{label} ({len(group)})</h3><ul style='font-family:sans-serif'>")
         for j in group:
             flag = " ⚠️ check location" if j.needs_review else ""
+            posted = (f"date unknown · first seen {j.effective_date[:10]}" if j.date_source == "first_seen"
+                      else f"posted {j.effective_date[:10]}")
+            pay = salary_text(j)
+            bait = "".join(
+                f"<br><small style='color:#c2410c'>🟠 {html.escape(FLAG_LABELS.get(f.kind, f.kind))}: "
+                f"{html.escape(f.text)}</small>" for f in j.flags)
             parts.append(
                 f"<li style='margin-bottom:8px'><a href='{html.escape(j.url, quote=True)}'><b>{html.escape(j.title)}</b></a>"
                 f" — {html.escape(j.company)}<br><small>{html.escape(j.location_scope or j.location_raw)}"
-                f" · posted {j.effective_date[:10]} · via {html.escape(j.source)}{flag}</small></li>"
+                f" · {posted}{(' · ' + html.escape(pay)) if pay else ''} · via {html.escape(j.source)}{flag}</small>"
+                f"{bait}</li>"
             )
         parts.append("</ul>")
     parts.append("<p style='font-family:sans-serif;color:#888'><small>Open your Fisherman app to save, track or hide jobs.</small></p>")

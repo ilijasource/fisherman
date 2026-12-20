@@ -13,7 +13,8 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
-from ..models import Job, WatchCompany
+from ..models import Job, WatchCompany, iso, utcnow
+from ..pipeline.salary import set_salary
 from .base import Context, parse_date, strip_html
 
 log = logging.getLogger(__name__)
@@ -75,6 +76,9 @@ def parse_lever(data: list, company: WatchCompany) -> list[Job]:
             remote_hint=True if wt == "remote" else None,
             tags=[t for t in (cats.get("team"), cats.get("commitment")) if t],
         ))
+        pay = j.get("salaryRange") or {}
+        if pay:
+            set_salary(out[-1], pay.get("min"), pay.get("max"), pay.get("currency"), pay.get("interval"))
     return out
 
 
@@ -110,11 +114,19 @@ def parse_ashby(data: dict, company: WatchCompany) -> list[Job]:
             remote_hint=True if wt == "remote" else None,
             tags=[t for t in (j.get("department"), j.get("employmentType")) if t],
         ))
+        for comp in (j.get("compensation") or {}).get("summaryComponents") or []:
+            if str(comp.get("compensationType", "")).lower() == "salary":
+                set_salary(out[-1], comp.get("minValue"), comp.get("maxValue"), comp.get("currencyCode"),
+                           comp.get("interval"))
+                if not out[-1].salary:
+                    out[-1].salary = (j.get("compensation") or {}).get("compensationTierSummary") or ""
+                break
     return out
 
 
 def ashby(ctx: Context, c: WatchCompany) -> list[Job]:
-    r = ctx.http.get(f"https://api.ashbyhq.com/posting-api/job-board/{c.slug}")
+    r = ctx.http.get(f"https://api.ashbyhq.com/posting-api/job-board/{c.slug}",
+                    params={"includeCompensation": "true"})
     r.raise_for_status()
     return parse_ashby(r.json(), c)
 
@@ -258,8 +270,8 @@ def parse_personio(xml_text: str, company: WatchCompany, host: str = "jobs.perso
         offices = [o for o in dict.fromkeys(offices) if o]
         loc = ", ".join(offices)
         wt = "remote" if re.search(r"\bremote\b", loc, re.I) else "unknown"
-        desc = " ".join(
-            f"{_child_text(d, 'name')}: {_child_text(d, 'value')}"
+        desc = " • ".join(
+            f"{_child_text(d, 'name')}: {strip_html(_child_text(d, 'value'))}"
             for d in p.iter() if _local(d.tag) == "jobdescription"
         )
         out.append(Job(
@@ -300,14 +312,25 @@ POLLERS = {
 
 
 def watchlist(ctx: Context) -> list[Job]:
+    """Poll every watched company. Quiet companies (no match in 60 days) are polled weekly."""
+    from ..pipeline.scheduling import company_due  # local import: pipeline imports collectors
+
     jobs: list[Job] = []
+    now = ctx.now or utcnow()
     for c in ctx.watchlist.values():
+        if not company_due(c, ctx.profile, now):
+            continue
+        c.last_polled = iso(now)
         try:
             found = POLLERS[c.ats](ctx, c)
             c.last_jobs = len(found)
             c.errors = 0
+            c.last_error = ""
+            for j in found:
+                ctx.origin[j.id] = c.key
             jobs += found
         except Exception as e:  # one broken company must not stop the others
             c.errors += 1
+            c.last_error = f"{type(e).__name__}: {str(e)[:160]}"
             log.warning("watchlist %s failed: %s", c.key, e)
     return jobs

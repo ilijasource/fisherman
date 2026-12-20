@@ -6,7 +6,7 @@ import streamlit as st
 from fisherman.models import TitleGroups, iso, utcnow
 from fisherman.setup import location as locmod
 from fisherman.setup import strategy
-from fisherman.ui import need_claude, privacy_banner, storage
+from fisherman.ui import dealbreaker_inputs, need_claude, privacy_banner, storage
 
 st.title("🧭 Setup wizard")
 privacy_banner()
@@ -110,6 +110,9 @@ elif wiz["step"] == 2:
     st.info("Jobs that match: remote worldwide · remote in your region"
             + (" · remote in a neighbouring country" if include_nb else "")
             + f" · on-site / hybrid / remote located in {loc.country_name}.")
+    st.markdown("**What could rule a job out for you?**")
+    st.caption("Fisherman reads each ad for these and adds a warning flag. It never hides a job because of them.")
+    dealbreaker_inputs(profile, "wiz", country_code=code)
     c1, c2 = st.columns(2)
     if c1.button("← Back"):
         go(1)

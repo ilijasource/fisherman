@@ -3,6 +3,8 @@ import pandas as pd
 import streamlit as st
 
 from fisherman.models import STATUSES, iso, utcnow
+from fisherman.pipeline.dealbreakers import FLAG_LABELS
+from fisherman.pipeline.salary import salary_text
 from fisherman.ui import privacy_banner, storage
 
 st.title("📋 My jobs")
@@ -24,7 +26,11 @@ wt_f = c2.multiselect("Work type", ["remote", "hybrid", "onsite", "unknown"], de
 sources = sorted({j.source for j in jobs.values()})
 src_f = c3.multiselect("Source", sources, default=[])
 q = c4.text_input("Search title / company")
-review_only = st.toggle("Only jobs that need a location check", value=False)
+t1, t2 = st.columns(2)
+review_only = t1.toggle("Only jobs that need a location check", value=False)
+hide_flagged = t2.toggle("Hide flagged jobs", value=False,
+                         help="Flagged = the ad mentions something that may rule you out "
+                              "(work permit, language, clearance, relocation or a salary below your floor).")
 
 rows = []
 for j in jobs.values():
@@ -38,27 +44,41 @@ for j in jobs.values():
         continue
     if review_only and not j.needs_review:
         continue
+    if hide_flagged and j.flags:
+        continue
+    posted = j.effective_date[:10]
+    if j.date_source == "first_seen":
+        posted = f"date unknown · first seen {posted}"
     rows.append({
-        "id": j.id, "status": j.status, "title": j.title, "company": j.company,
+        "id": j.id, "_sort": j.effective_date, "status": j.status, "title": j.title,
+        "check the bait": " | ".join(f"🟠 {FLAG_LABELS.get(f.kind, f.kind)}: {f.text}" for f in j.flags),
+        "company": j.company,
         "work type": j.work_type, "where": ("⚠️ " if j.needs_review else "") + (j.location_scope or j.location_raw),
-        "posted": j.effective_date[:10], "source": j.source, "link": j.url, "notes": j.notes,
+        "salary": salary_text(j),
+        "posted": posted, "source": j.source, "link": j.url, "notes": j.notes,
         "why": j.match_reason,
     })
 
-st.caption(f"{len(rows)} of {len(jobs)} jobs")
+flagged = sum(1 for j in jobs.values() if j.flags)
+st.caption(f"{len(rows)} of {len(jobs)} jobs" + (f" · {flagged} flagged 🟠" if flagged else ""))
 if not rows:
     st.stop()
 
-df = pd.DataFrame(rows).sort_values("posted", ascending=False)
+df = pd.DataFrame(rows).sort_values("_sort", ascending=False)
 edited = st.data_editor(
     df, hide_index=True, use_container_width=True, height=min(38 + 35 * len(df), 700), key="jobs_editor",
-    disabled=["id", "title", "company", "work type", "where", "posted", "source", "link", "why"],
+    disabled=["id", "_sort", "title", "company", "work type", "where", "check the bait", "salary", "posted",
+              "source", "link", "why"],
     column_config={
         "id": None,
+        "_sort": None,
+        "check the bait": st.column_config.TextColumn(
+            "Check the bait", width="medium",
+            help="Things in the ad that may rule you out. Nothing is hidden because of them."),
         "status": st.column_config.SelectboxColumn("Status", options=STATUSES, required=True, width="small"),
         "link": st.column_config.LinkColumn("Open", display_text="open ↗", width="small"),
         "notes": st.column_config.TextColumn("Notes", width="medium"),
-        "title": st.column_config.TextColumn("Title", width="large"),
+        "title": st.column_config.TextColumn("Title", width="medium"),
     },
 )
 

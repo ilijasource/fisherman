@@ -34,6 +34,16 @@ def canonical_url(url: str) -> str:
     return url.rstrip("/").lower()
 
 
+FlagKind = Literal["permit", "language", "clearance", "relocation", "salary"]
+
+
+class Flag(BaseModel):
+    """A possible deal-breaker found in the ad. Flags never hide a job, they only warn."""
+
+    kind: FlagKind
+    text: str          # the sentence from the ad (or a short explanation)
+
+
 class Job(BaseModel):
     """One job listing, normalized across every source."""
 
@@ -49,6 +59,10 @@ class Job(BaseModel):
     date_source: Literal["source", "page", "first_seen"] = "source"
     remote_hint: Optional[bool] = None        # source says it is a remote board / remote flag
     salary: str = ""
+    salary_min: Optional[float] = None
+    salary_max: Optional[float] = None
+    salary_currency: str = ""                 # ISO code, e.g. EUR
+    salary_period: str = ""                   # year | month | week | day | hour
     tags: list[str] = []
 
     # Filled in by the pipeline
@@ -58,6 +72,7 @@ class Job(BaseModel):
     eligible: Optional[bool] = None
     needs_review: bool = False
     match_reason: str = ""
+    flags: list[Flag] = []                    # possible deal-breakers (permit, language, ...)
 
     # Tracking
     status: Status = "new"
@@ -127,6 +142,19 @@ class Profile(BaseModel):
     run_hour_local: int = 6
     email_to: str = ""
     serper_weekly_budget: int = 40
+
+    # What can rule a job out for you - used to flag (never hide) jobs.
+    languages: list[str] = ["English"]          # languages you can work in
+    work_rights: list[str] = []                  # ISO2 codes, or "EU" / "EEA" / "UK" / "US"
+    has_clearance: bool = False
+    open_to_relocation: bool = False
+    salary_floor: int = 0                        # 0 = off
+    salary_currency: str = "EUR"
+    salary_period: Literal["year", "month"] = "year"
+
+    # Source scheduling and suggestions
+    always_daily: list[str] = []                 # source ids / "ats:slug" that never go to weekly
+    dismissed_suggestions: list[str] = []
     updated_at: Optional[str] = None
 
 
@@ -138,6 +166,9 @@ class WatchCompany(BaseModel):
     origin: str = "manual"   # manual | discovery
     last_jobs: int = 0
     errors: int = 0
+    last_error: str = ""
+    last_polled: Optional[str] = None
+    last_match_at: Optional[str] = None      # last time one of its jobs matched your titles
 
     @property
     def key(self) -> str:

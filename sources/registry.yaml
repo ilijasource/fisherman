@@ -9,7 +9,7 @@
 #   industries / roles: free-text tags that help Claude pick it
 #   remote: true if every job on the board is remote
 #
-# Sources can change or disappear. Settings → "Source health" shows how many
+# Sources can change or disappear. The Tide Chart page shows how many
 # jobs each one returned last run, so you can spot broken feeds.
 
 builtin:
@@ -25,9 +25,6 @@ builtin:
   - id: remoteok
     name: Remote OK (JSON feed)
     remote: true
-  - id: arbeitnow
-    name: Arbeitnow (Europe-focused jobs API)
-    remote: false
   - id: weworkremotely
     name: We Work Remotely (all jobs RSS)
     remote: true

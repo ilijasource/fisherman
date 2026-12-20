@@ -27,15 +27,6 @@ def test_remotive_jobicy_remoteok():
     assert len(ok) == 1 and ok[0].location_raw == "Remote - Worldwide"
 
 
-def test_arbeitnow():
-    jobs = remote_boards.parse_arbeitnow({"data": [
-        {"title": "Backend Engineer", "company_name": "E", "url": "https://arbeitnow.com/1", "remote": False,
-         "location": "Berlin", "created_at": 1765000000},
-        {"title": "Backend Engineer 2", "company_name": "E", "url": "https://arbeitnow.com/2", "remote": True,
-         "location": "Berlin", "created_at": 1765000000}]})
-    assert jobs[0].location_raw == "Berlin" and jobs[1].location_raw == "Remote - Berlin"
-
-
 def test_rss_wwr():
     rss = """<?xml version="1.0"?><rss version="2.0"><channel><title>WWR</title>
       <item><title>Acme: Senior Backend Engineer</title><link>https://weworkremotely.com/remote-jobs/acme-1</link>
@@ -203,3 +194,26 @@ def test_teamtailor_and_personio_pollers_with_fake_servers():
     assert ctx.watchlist["pe"].last_jobs == 2 and ctx.watchlist["pe"].errors == 0
     assert any(j.url.startswith("https://acme.jobs.personio.com/job/") for j in jobs)
     assert sum("teamtailor" in c for c in calls) == 2
+
+
+def test_structured_salary_from_sources():
+    from fisherman.collectors import discovery
+    co = WatchCompany(ats="lever", slug="northwind", name="Northwind")
+    lev = ats.parse_lever([{"text": "Backend Engineer", "hostedUrl": "https://jobs.lever.co/northwind/1",
+                            "createdAt": 1765000000000, "categories": {"location": "Berlin"},
+                            "salaryRange": {"min": 70000, "max": 90000, "currency": "EUR",
+                                            "interval": "per-year-salary"}}], co)[0]
+    assert (lev.salary_min, lev.salary_max, lev.salary_currency, lev.salary_period) == (70000, 90000, "EUR", "year")
+    ash = ats.parse_ashby({"jobs": [{"title": "Backend Engineer", "jobUrl": "https://jobs.ashbyhq.com/n/1",
+                                     "compensation": {"compensationTierSummary": "€5K – €6K / month",
+                                                      "summaryComponents": [{"compensationType": "Salary",
+                                                                             "interval": "1 MONTH", "currencyCode": "EUR",
+                                                                             "minValue": 5000, "maxValue": 6000}]}}]},
+                          co)[0]
+    assert (ash.salary_max, ash.salary_period, ash.salary) == (6000, "month", "€5K – €6K / month")
+    adz = discovery.parse_adzuna({"results": [
+        {"title": "Backend Engineer", "redirect_url": "https://adzuna.test/1", "salary_min": 50000, "salary_max": 60000,
+         "salary_is_predicted": "0"},
+        {"title": "Backend Engineer", "redirect_url": "https://adzuna.test/2", "salary_min": 50000,
+         "salary_is_predicted": "1"}]}, "GB")
+    assert adz[0].salary_currency == "GBP" and adz[1].salary_min is None
