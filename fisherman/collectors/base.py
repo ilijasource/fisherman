@@ -32,6 +32,8 @@ class Context:
     state: dict = field(default_factory=dict)
     secrets: dict = field(default_factory=dict)
     max_age_days: int = 30
+    origin: dict = field(default_factory=dict)   # job id -> watchlist key ("lever:acme") for company jobs
+    now: Optional[datetime] = None                 # fixed "now" for tests
 
 
 def make_http() -> httpx.Client:
@@ -44,16 +46,27 @@ def make_http() -> httpx.Client:
 
 
 TAG_RE = re.compile(r"<[^>]+>")
+BLOCK_RE = re.compile(r"<\s*/?\s*(?:p|li|br|div|h[1-6]|tr|ul|ol|section|article|blockquote)\b[^>]*>", re.I)
 WS_RE = re.compile(r"\s+")
+SEP = " • "
+SEP_RE = re.compile(r"(?:\s*•\s*)+")
 
 
-def strip_html(text: Optional[str], limit: int = 2500) -> str:
+def strip_html(text: Optional[str], limit: int = 8000) -> str:
+    """HTML → plain text. Paragraphs and list items are kept apart with ' • ' so that
+    the deal-breaker scan can tell one requirement from the next. The pipeline trims
+    descriptions to 2,500 characters before saving."""
     if not text:
         return ""
     text = html.unescape(text)          # Greenhouse double-escapes its HTML
-    text = TAG_RE.sub(" ", text)
+    if TAG_RE.search(text):
+        text = BLOCK_RE.sub(SEP, text)
+        text = TAG_RE.sub(" ", text)
+    else:
+        text = re.sub(r"\s*\n\s*", SEP, text)  # plain text: each line is its own item
     text = html.unescape(text)
-    return WS_RE.sub(" ", text).strip()[:limit]
+    text = SEP_RE.sub(SEP, WS_RE.sub(" ", text))
+    return text.strip(" •")[:limit].strip()
 
 
 def parse_date(value) -> Optional[str]:

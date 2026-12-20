@@ -1,9 +1,8 @@
-import pandas as pd
 import streamlit as st
 
 from fisherman.models import iso, utcnow
 from fisherman.setup import strategy
-from fisherman.ui import privacy_banner, secrets, storage
+from fisherman.ui import dealbreaker_inputs, privacy_banner, secrets, storage
 
 st.title("⚙️ Settings")
 privacy_banner()
@@ -27,6 +26,10 @@ st.write(f"{profile.location.country_name} ({profile.location.region}) - change 
 profile.location.include_neighbours = st.toggle(
     f"Match remote jobs restricted to neighbours ({', '.join(profile.location.neighbour_names)})",
     value=profile.location.include_neighbours)
+
+st.subheader("Deal-breakers")
+st.caption("Fisherman reads each ad for these and adds a warning flag. It never hides a job because of them.")
+dealbreaker_inputs(profile, "set")
 
 st.subheader("Sources")
 reg = strategy.registry()
@@ -67,12 +70,7 @@ if st.button("▶️ Run search now"):
         res = run(s, send_email=not no_email, force_discovery=force_disc)
     st.success(f"Done: {res.get('stats')}")
 
-st.subheader("Source health (last run)")
-health = s.load_state().get("source_health", {})
-if health:
-    st.dataframe(pd.DataFrame([{"source": k, **v} for k, v in health.items()]), hide_index=True, use_container_width=True)
-else:
-    st.caption("No runs yet.")
+st.page_link("views/tide_chart.py", label="See how each source is doing on the Tide Chart", icon="🌊")
 
 st.divider()
 if st.button("🧭 Re-run the setup wizard (keeps your tracked jobs)"):

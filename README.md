@@ -22,13 +22,20 @@ New matches land in a simple tracker (New → Saved → Applied → Interview �
 Setup wizard (once)
   1. Job title or CV  → Claude suggests related titles (−1 / same / +1 level)
   2. Country          → continent, sub-region, neighbours (built-in data) + main cities (Claude)
+                        + deal-breakers: your languages, where you may work, relocation, clearance, lowest salary
   3. Sources          → free boards + niche boards Claude picks for your field + Google X-Ray searches
   4. Schedule & email
 
 Every morning (GitHub Actions, free)
   collect → remove duplicates → title check → ≤30 days old → remote / hybrid / on-site + location check
-          → save to data/jobs.json in your private repo → email digest
+          → deal-breaker flags → save to data/jobs.json in your private repo → email digest
 ```
+
+**Deal-breaker flags.** Fisherman reads each kept ad for things that can rule you out and adds an orange flag with the sentence it found: a work permit or citizenship you don't have ("must be authorised to work in the EU"), a language you don't speak ("fluent German required", or an ad written in German), a security clearance, required relocation, or a salary below your floor. "Nice to have" wording (plus, bonus, ideally…) is ignored. Flags never hide a job; *My jobs* has a "Hide flagged jobs" switch if you want them out of the way. The salary floor only compares jobs that state a salary in your own currency.
+
+**Quiet sources sleep.** A job board that gave you nothing in 30 days is checked once a week instead of every day, and wakes up as soon as it finds a match. The same goes for watched companies with no matching job for 60 days. Tick *Keep daily* on the Tide Chart to stop that for any source or company.
+
+**Tide Chart.** A search-analytics page: how many jobs each step found and dropped, each source's results over 30 days, flags, undated jobs, Serper credits, and suggestions (e.g. "You released 4 'Platform Engineer' jobs and saved none. Untick this title?").
 
 **Rules first, AI second.** Keyword rules decide most jobs for free. Only unclear ones (e.g. an ad that just says "Remote") go to Claude's cheapest model in one batch. A typical month costs well under $1 in Claude API usage. If Claude isn't available, unclear jobs are kept and marked ⚠️ *needs review*.
 
@@ -37,7 +44,6 @@ Every morning (GitHub Actions, free)
 | Source | What it is |
 |---|---|
 | Himalayas, Remotive, Jobicy, Remote OK, We Work Remotely, Working Nomads | Remote job boards with free public APIs / RSS |
-| Arbeitnow | Europe-focused jobs API |
 | **Company watchlist** | Company career boards on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor and Personio. These have free public job feeds (no key) with real posting dates, and most say whether a job is remote or hybrid. Usually the best source. Add a company by pasting a link to one of its job ads; companies on other systems (e.g. Workday, or a custom careers site) can't be watched this way. |
 | **Weekly discovery** (optional) | Runs a few Google X-Ray searches through [Serper](https://serper.dev) (2,500 free searches at signup) to *find* hiring companies and add them to your watchlist. 40 searches a week makes the free credits last about a year. |
 | Hacker News "Who is hiring?" | Monthly thread, good for tech/startups |
@@ -103,7 +109,7 @@ In GitHub, go to **Actions → Daily job search → Run workflow**. After that i
 ## Good to know
 - **GitHub Actions minutes:** the workflow wakes up every hour (GitHub can't schedule in your timezone) and only searches once a day, at your hour. That is about 720 minutes a month, within the 2,000 free minutes for private repos.
 - **Hide forever:** set a job's status to `hidden` and it never comes back.
-- **Broken source?** Settings → *Source health* shows how many jobs each source returned last run and any errors.
+- **Broken source?** The *Tide Chart* page shows how many jobs each source returned, what you kept from it, and its last error.
 - **Your data:** `data/profile.json`, `data/jobs.json`, `data/watchlist.json`, `data/state.json`. They are plain JSON in your private repo, so you can open them in GitHub.
 - **Be a good citizen:** these sources are free. Fisherman makes a handful of requests a day and links back to the original job ad. Don't turn the schedule up to "every minute".
 
@@ -117,7 +123,7 @@ python -m fisherman.pipeline.run_daily --only himalayas,ats_watchlist --dry-run
 Code map:
 - `fisherman/setup/`: CV parsing, title suggestions, location, search strategy
 - `fisherman/collectors/`: one parser per source
-- `fisherman/pipeline/`: dedupe, freshness, title and location rules, and the daily orchestrator
+- `fisherman/pipeline/`: dedupe, freshness, title and location rules, deal-breaker flags and salary, source scheduling, feedback, and the daily orchestrator
 - `views/`: Streamlit pages
 - `sources/registry.yaml`: the list of job boards
 

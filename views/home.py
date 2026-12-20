@@ -34,7 +34,14 @@ st.write(f"📍 {loc.country_name} · remote worldwide, remote in {loc.region}"
 st.write(f"⏰ Daily at {profile.run_hour_local:02d}:00 ({profile.timezone}) · jobs up to {profile.max_age_days} days old")
 
 if state.get("last_stats"):
-    with st.expander("Last run details"):
-        st.json(state["last_stats"])
+    ls = state["last_stats"]
+    st.write(f"🎣 Last search: {ls.get('collected', 0)} jobs found → {ls.get('new_matches', 0)} kept"
+             + (f" ({ls.get('flagged', 0)} flagged 🟠)" if ls.get("flagged") else ""))
+    st.page_link("views/tide_chart.py", label="See the full picture on the Tide Chart", icon="🌊")
+
+from fisherman.pipeline import feedback  # noqa: E402
+
+for tip in feedback.suggestions(profile, state, jobs):
+    st.info(f"💡 {tip['text']} You can untick it or keep it on the Tide Chart.")
 
 st.page_link("views/jobs.py", label="Open my jobs", icon="📋")

@@ -41,7 +41,7 @@ def date_from_html(html: str) -> Optional[str]:
     return parse_date(m.group(1)) if m else None
 
 
-def fill_missing_dates(jobs: list[Job], http: httpx.Client, max_fetches: int = 25) -> None:
+def fill_missing_dates(jobs: list[Job], http: httpx.Client, max_fetches: int = 60) -> None:
     fetched = 0
     for j in jobs:
         if j.posted_at:
