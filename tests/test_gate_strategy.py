@@ -25,6 +25,11 @@ def test_ats_from_url():
     assert ats_from_url("https://jobs.ashbyhq.com/example/uuid") == ("ashby", "example")
     assert ats_from_url("https://apply.workable.com/example/j/ABC/") == ("workable", "example")
     assert ats_from_url("https://jobs.smartrecruiters.com/ExampleCo/123-backend") == ("smartrecruiters", "ExampleCo")
+    assert ats_from_url("https://examplecorp.teamtailor.com/jobs/4512-backend-engineer") == ("teamtailor", "examplecorp")
+    assert ats_from_url("https://examplecorp.teamtailor.com") == ("teamtailor", "examplecorp")
+    assert ats_from_url("https://app.teamtailor.com/companies/123") is None
+    assert ats_from_url("https://example-gmbh.jobs.personio.de/job/1234567?language=en") == ("personio", "example-gmbh")
+    assert ats_from_url("https://example.jobs.personio.com/") == ("personio", "example")
     assert ats_from_url("https://www.linkedin.com/jobs/view/1") is None
 
 
@@ -44,7 +49,7 @@ def test_xray_queries():
 
 def test_discovery_queries_cover_each_ats():
     ats = {a for a, _ in discovery_queries(_profile())}
-    assert ats == {"greenhouse", "lever", "ashby", "workable", "smartrecruiters"}
+    assert ats == {"greenhouse", "lever", "ashby", "workable", "smartrecruiters", "teamtailor", "personio"}
 
 
 def test_keyword_pick_offline():

@@ -131,7 +131,7 @@ class Profile(BaseModel):
 
 
 class WatchCompany(BaseModel):
-    ats: Literal["greenhouse", "lever", "ashby", "workable", "smartrecruiters"]
+    ats: Literal["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "teamtailor", "personio"]
     slug: str
     name: str = ""
     added: str = Field(default_factory=lambda: iso(utcnow()))

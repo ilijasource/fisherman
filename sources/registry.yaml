@@ -32,7 +32,7 @@ builtin:
     name: We Work Remotely (all jobs RSS)
     remote: true
   - id: ats_watchlist
-    name: Company watchlist (Greenhouse, Lever, Ashby, Workable, SmartRecruiters)
+    name: Company watchlist (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor, Personio)
     remote: false
   - id: serper_discovery
     name: Weekly company discovery via Google X-Ray (needs free Serper key)

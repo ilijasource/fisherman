@@ -18,8 +18,12 @@ ATS_URL_PATTERNS = [
     ("ashby", re.compile(r"https?://jobs\.ashbyhq\.com/([A-Za-z0-9_.%-]+)")),
     ("workable", re.compile(r"https?://apply\.workable\.com/([A-Za-z0-9_-]+)")),
     ("smartrecruiters", re.compile(r"https?://(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9_-]+)")),
+    ("teamtailor", re.compile(r"https?://([A-Za-z0-9-]+)\.teamtailor\.com(?:[/?#]|$)")),
+    ("personio", re.compile(r"https?://([A-Za-z0-9-]+)\.jobs\.personio\.(?:de|com)(?:[/?#]|$)")),
 ]
-IGNORE_SLUGS = {"j", "jobs", "embed", "api", "search", "en", "de", "fr", "careers", "oneclick-ui"}
+IGNORE_SLUGS = {"j", "jobs", "embed", "api", "search", "en", "de", "fr", "careers", "oneclick-ui",
+                # Teamtailor's own product sites, not company career sites
+                "www", "app", "partner", "support", "docs", "status", "blog"}
 
 
 def ats_from_url(url: str) -> tuple[str, str] | None:

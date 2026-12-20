@@ -27,5 +27,5 @@ for kind, label in groups.items():
         c2.link_button("Open ↗", google_url(q.query, past_month))
 
 st.divider()
-st.markdown("Found a company you like on Greenhouse, Lever, Ashby, Workable or SmartRecruiters? "
+st.markdown("Found a company you like on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor or Personio? "
             "Add it to the **Company watchlist** and its jobs are checked every day automatically.")

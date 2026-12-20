@@ -87,3 +87,119 @@ def test_adzuna():
                                                 "location": {"display_name": "London, UK"}, "redirect_url": "https://adzuna/1",
                                                 "created": "2026-12-01T00:00:00Z"}]})
     assert jobs[0].title == "Backend Engineer"
+
+
+TEAMTAILOR_RSS = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Acme jobs</title>
+    <item>
+      <title>Backend Engineer</title>
+      <description>&lt;p&gt;Build &lt;b&gt;APIs&lt;/b&gt;&lt;/p&gt;</description>
+      <pubDate>Mon, 30 Nov 2026 09:00:00 +0100</pubDate>
+      <link>https://acme.teamtailor.com/jobs/101-backend-engineer</link>
+      <guid>abc-101</guid>
+      <remoteStatus>fully</remoteStatus>
+      <tt:locations>
+        <tt:location><tt:name>Belgrade office</tt:name><tt:city>Belgrade</tt:city><tt:country>Serbia</tt:country></tt:location>
+      </tt:locations>
+    </item>
+    <item>
+      <title>Python Developer</title>
+      <pubDate>Tue, 01 Dec 2026 09:00:00 +0100</pubDate>
+      <link>https://acme.teamtailor.com/jobs/102-python-developer</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <tt:locations><tt:location><tt:city>Novi Sad</tt:city><tt:country>Serbia</tt:country></tt:location></tt:locations>
+    </item>
+    <item>
+      <title>Go Engineer</title>
+      <link>https://acme.teamtailor.com/jobs/103-go-engineer</link>
+    </item>
+  </channel>
+</rss>"""
+
+
+def test_teamtailor():
+    jobs = ats.parse_teamtailor(TEAMTAILOR_RSS, WatchCompany(ats="teamtailor", slug="acme", name="Acme"))
+    assert [j.title for j in jobs] == ["Backend Engineer", "Python Developer", "Go Engineer"]
+    a, b, c = jobs
+    assert a.work_type == "remote" and a.remote_hint is True and "Belgrade" in a.location_raw and "Serbia" in a.location_raw
+    assert a.url.endswith("/jobs/101-backend-engineer") and a.description == "Build APIs" and a.posted_at.startswith("2026-11-30")
+    assert b.work_type == "hybrid" and "Novi Sad, Serbia" in b.location_raw
+    assert c.work_type == "unknown" and c.posted_at is None and c.source == "teamtailor"
+
+
+PERSONIO_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<workzag-jobs>
+  <position>
+    <id>1234567</id>
+    <subcompany>Acme GmbH</subcompany>
+    <office>Berlin</office>
+    <additionalOffices><office>Remote</office></additionalOffices>
+    <department>Engineering</department>
+    <recruitingCategory>Engineering</recruitingCategory>
+    <name>Senior Backend Engineer (m/f/d)</name>
+    <jobDescriptions>
+      <jobDescription><name>Your tasks</name><value><![CDATA[<ul><li>Build APIs</li></ul>]]></value></jobDescription>
+    </jobDescriptions>
+    <employmentType>permanent</employmentType>
+    <seniority>experienced</seniority>
+    <schedule>full-time</schedule>
+    <createdAt>2026-12-01T08:00:00+00:00</createdAt>
+  </position>
+  <position>
+    <id>7654321</id>
+    <office>Munich</office>
+    <name>Python Developer</name>
+    <createdAt>2026-11-20T08:00:00+00:00</createdAt>
+  </position>
+</workzag-jobs>"""
+
+
+def test_personio():
+    co = WatchCompany(ats="personio", slug="acme", name="Acme")
+    a, b = ats.parse_personio(PERSONIO_XML, co)
+    assert a.title == "Senior Backend Engineer (m/f/d)" and a.company == "Acme GmbH"
+    assert a.location_raw == "Berlin, Remote" and a.work_type == "remote"
+    assert a.url == "https://acme.jobs.personio.de/job/1234567?language=en"
+    assert "Your tasks: Build APIs" in a.description and a.posted_at.startswith("2026-12-01")
+    assert "Engineering" in a.tags and "full-time" in a.tags
+    assert b.company == "Acme" and b.work_type == "unknown" and b.location_raw == "Munich"
+    c = ats.parse_personio(PERSONIO_XML, co, host="jobs.personio.com")[1]
+    assert c.url.startswith("https://acme.jobs.personio.com/job/7654321")
+
+
+def test_new_ats_are_polled_and_searched():
+    from fisherman.setup.strategy import POLLABLE_ATS
+    assert {"teamtailor", "personio"} <= set(ats.POLLERS) and {"teamtailor", "personio"} <= set(POLLABLE_ATS)
+
+
+def test_teamtailor_and_personio_pollers_with_fake_servers():
+    import httpx
+    from fisherman.collectors.base import Context
+    from fisherman.models import Profile
+
+    item = "<item><title>Backend Engineer {n}</title><link>https://acme.teamtailor.com/jobs/{n}</link></item>"
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if request.url.host == "acme.teamtailor.com":
+            offset = int(request.url.params["offset"])
+            n = 100 if offset == 0 else 7          # page 1 full, page 2 short -> stop
+            items = "".join(item.format(n=offset + i) for i in range(n))
+            return httpx.Response(200, text=f"<rss><channel>{items}</channel></rss>")
+        if request.url.host == "acme.jobs.personio.de":
+            return httpx.Response(404)
+        if request.url.host == "acme.jobs.personio.com":
+            return httpx.Response(200, text=PERSONIO_XML)
+        return httpx.Response(404)
+
+    ctx = Context(profile=Profile(), http=httpx.Client(transport=httpx.MockTransport(handler)), keywords=[],
+                  watchlist={"tt": WatchCompany(ats="teamtailor", slug="acme"),
+                             "pe": WatchCompany(ats="personio", slug="acme")})
+    jobs = ats.watchlist(ctx)
+    assert ctx.watchlist["tt"].last_jobs == 107 and ctx.watchlist["tt"].errors == 0
+    assert ctx.watchlist["pe"].last_jobs == 2 and ctx.watchlist["pe"].errors == 0
+    assert any(j.url.startswith("https://acme.jobs.personio.com/job/") for j in jobs)
+    assert sum("teamtailor" in c for c in calls) == 2
