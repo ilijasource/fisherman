@@ -33,6 +33,89 @@ def storage() -> Storage:
     return st.session_state.storage
 
 
+# ------------------------------------------------------------------ data, read once per run
+# app.py calls begin_run() at the top of every run; pages then share one copy of each file.
+# Button callbacks run *before* that, so they read straight from storage().
+
+def begin_run() -> None:
+    st.session_state["_run_cache"] = {}
+
+
+def _cached(name: str, loader):
+    cache = st.session_state.setdefault("_run_cache", {})
+    if name not in cache:
+        cache[name] = loader()
+    return cache[name]
+
+
+def profile() -> Profile:
+    return _cached("profile", lambda: storage().load_profile())
+
+
+def state() -> dict:
+    return _cached("state", lambda: storage().load_state())
+
+
+def jobs() -> dict:
+    return _cached("jobs", lambda: storage().load_jobs())
+
+
+def watchlist() -> dict:
+    return _cached("watchlist", lambda: storage().load_watchlist())
+
+
+def set_status(job_id: str, status: str) -> None:
+    """Button callback: move one job to another status and save right away."""
+    from .models import iso, utcnow
+    s = storage()
+    all_jobs = s.load_jobs()
+    j = all_jobs.get(job_id)
+    if not j or j.status == status:
+        return
+    j.status = status
+    j.status_updated = iso(utcnow())
+    s.save_jobs(all_jobs, f"Tracker: {j.title[:40]} → {status}")
+    st.session_state["_toast"] = {"saved": f"Saved to your basket: {j.title}",
+                                  "applied": f"Marked as applied: {j.title}",
+                                  "hidden": f"Released: {j.title}. It won't come back.",
+                                  }.get(status, f"Moved to {status.replace('_', ' ')}: {j.title}")
+
+
+def set_note(job_id: str, widget_key: str) -> None:
+    s = storage()
+    all_jobs = s.load_jobs()
+    j = all_jobs.get(job_id)
+    if not j:
+        return
+    j.notes = (st.session_state.get(widget_key) or "").strip()
+    s.save_jobs(all_jobs, f"Tracker: note on {j.title[:40]}")
+    st.session_state["_toast"] = "Note saved"
+
+
+def show_toast() -> None:
+    msg = st.session_state.pop("_toast", None)
+    if msg:
+        st.toast(msg)
+
+
+def cast_now() -> None:
+    """The hero's 'Cast the line' button: run today's search here, without the email."""
+    if not profile().configured:
+        st.session_state["_toast"] = "Set up your search in Bait & Line first."
+        st.rerun()
+    secrets()
+    from .pipeline.run_daily import run
+    with st.spinner("Casting the line… this takes 1-3 minutes."):
+        try:
+            res = run(storage(), send_email=False)
+            stats = res.get("stats") or {}
+            st.session_state["_toast"] = (f"Reeled in {stats.get('new_matches', 0)} new jobs "
+                                          f"from {stats.get('collected', 0)} checked.")
+        except Exception as e:  # network trouble, a bad key...
+            st.session_state["_toast"] = f"The line snapped: {e}"
+    st.rerun()
+
+
 def privacy_banner() -> None:
     s = storage()
     if isinstance(s, GitHubStorage):

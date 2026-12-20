@@ -6,9 +6,10 @@ import streamlit as st
 from fisherman.models import TitleGroups, iso, utcnow
 from fisherman.setup import location as locmod
 from fisherman.setup import strategy
+from fisherman import theme
 from fisherman.ui import dealbreaker_inputs, need_claude, privacy_banner, storage
 
-st.title("🧭 Setup wizard")
+theme.page_header("Bait & Line", "Search setup: what you fish for, where you live, and when Fisherman casts.")
 privacy_banner()
 
 s = storage()
@@ -17,7 +18,7 @@ if "wiz" not in st.session_state:
 wiz = st.session_state.wiz
 profile = wiz["profile"]
 
-STEPS = ["Job title", "Location", "Sources", "Schedule & email"]
+STEPS = ["The bait · job title", "The water · location", "The spots · sources", "The schedule · time & email"]
 st.progress(wiz["step"] / len(STEPS), text=f"Step {wiz['step']} of {len(STEPS)}: {STEPS[wiz['step'] - 1]}")
 
 
@@ -151,7 +152,7 @@ elif wiz["step"] == 3:
     with st.expander(f"Google X-Ray searches ({len(profile.xray_queries)} built)"):
         for q in profile.xray_queries[:8]:
             st.code(q.query, language=None)
-        st.caption("All of them (as clickable links, filtered to the past month) are on the X-Ray searches page.")
+        st.caption("All of them (as clickable links, filtered to the past month) are on the Sonar page.")
     st.caption("Tip: add a free Serper key (SERPER_API_KEY) to let Fisherman run some of these automatically once a week "
                "to discover hiring companies for your watchlist.")
     c1, c2 = st.columns(2)
@@ -176,5 +177,5 @@ elif wiz["step"] == 4:
         profile.updated_at = iso(utcnow())
         s.save_profile(profile, "Setup wizard: save profile")
         st.session_state.pop("wiz", None)
-        st.success("Saved! The daily search will pick this up. You can run a first search now from Settings.")
+        st.success("Saved! The daily search will pick this up. Press Cast the line at the top to run a first search now.")
         st.balloons()

@@ -10,7 +10,20 @@ Fisherman searches free job sources every morning and keeps only the jobs that f
   - any on-site, hybrid or remote job located in your country;
 - **fresh**: posted in the last 30 days.
 
-New matches land in a simple tracker (New → Saved → Applied → Interview → Offer / Rejected) and in a daily email.
+New matches land in the app and in a daily email. The app is a moonlit lake in pixel art, with a fishing name and a plain subtitle on every page:
+
+| Page | What it is |
+|---|---|
+| **The Lake** | Dashboard: new jobs, your basket, interviews, catch per day, the application funnel, sources and work types |
+| **Today's Catch** | New jobs as cards: *Save*, *I applied*, *Release* (hide for good) or *Open*. Changes save at once |
+| **Fish Basket** | Your applications as a board (Saved → Applied → Interview → Offer / Rejected) with notes, plus a table of every job |
+| **Tide Chart** | Search analytics: what each source found, why jobs were dropped, flags, quiet sources |
+| **Bait & Line** | Search setup: title or CV, country, deal-breakers, sources, schedule |
+| **Sonar** | Ready-to-click Google X-Ray searches |
+| **Fishing Spots** | Company watchlist |
+| **Tackle Box** | Settings |
+
+**Cast the line** (top right) runs today's search right away, without the email.
 
 > This repository is a **template**. Everyone, including the author, makes their **own private copy**, so your CV, job list and keys are never public.
 
@@ -31,7 +44,7 @@ Every morning (GitHub Actions, free)
           → deal-breaker flags → save to data/jobs.json in your private repo → email digest
 ```
 
-**Deal-breaker flags.** Fisherman reads each kept ad for things that can rule you out and adds an orange flag with the sentence it found: a work permit or citizenship you don't have ("must be authorised to work in the EU"), a language you don't speak ("fluent German required", or an ad written in German), a security clearance, required relocation, or a salary below your floor. "Nice to have" wording (plus, bonus, ideally…) is ignored. Flags never hide a job; *My jobs* has a "Hide flagged jobs" switch if you want them out of the way. The salary floor only compares jobs that state a salary in your own currency.
+**Deal-breaker flags.** Fisherman reads each kept ad for things that can rule you out and adds an orange flag with the sentence it found: a work permit or citizenship you don't have ("must be authorised to work in the EU"), a language you don't speak ("fluent German required", or an ad written in German), a security clearance, required relocation, or a salary below your floor. "Nice to have" wording (plus, bonus, ideally…) is ignored. Flags never hide a job; *Today's Catch* has a "Hide flagged" switch if you want them out of the way. The salary floor only compares jobs that state a salary in your own currency.
 
 **Quiet sources sleep.** A job board that gave you nothing in 30 days is checked once a week instead of every day, and wakes up as soon as it finds a match. The same goes for watched companies with no matching job for 60 days. Tick *Keep daily* on the Tide Chart to stop that for any source or company.
 
@@ -44,12 +57,12 @@ Every morning (GitHub Actions, free)
 | Source | What it is |
 |---|---|
 | Himalayas, Remotive, Jobicy, Remote OK, We Work Remotely, Working Nomads | Remote job boards with free public APIs / RSS |
-| **Company watchlist** | Company career boards on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor and Personio. These have free public job feeds (no key) with real posting dates, and most say whether a job is remote or hybrid. Usually the best source. Add a company by pasting a link to one of its job ads; companies on other systems (e.g. Workday, or a custom careers site) can't be watched this way. |
+| **Company watchlist** (*Fishing Spots*) | Company career boards on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor and Personio. These have free public job feeds (no key) with real posting dates, and most say whether a job is remote or hybrid. Usually the best source. Add a company by pasting a link to one of its job ads; companies on other systems (e.g. Workday, or a custom careers site) can't be watched this way. |
 | **Weekly discovery** (optional) | Runs a few Google X-Ray searches through [Serper](https://serper.dev) (2,500 free searches at signup) to *find* hiring companies and add them to your watchlist. 40 searches a week makes the free credits last about a year. |
 | Hacker News "Who is hiring?" | Monthly thread, good for tech/startups |
 | Niche RSS boards | Picked for your field (e.g. Python.org jobs, design boards). Add your own in `sources/registry.yaml`. |
 | Adzuna (optional) | Free API key, jobs located in ~19 countries |
-| **X-Ray searches page** | Ready-to-click Google searches (with the *Past month* filter) for manual digging, including LinkedIn, Recruitee, Teamtailor, Personio, Wellfound |
+| **Sonar page** (X-Ray searches) | Ready-to-click Google searches (with the *Past month* filter) for manual digging, including LinkedIn, Recruitee, Teamtailor, Personio, Wellfound |
 
 **About "Past month" in Google:** the `tbs=qdr:m` filter (Tools → Any time → Past month) is used both by the clickable links and the weekly discovery. Google applies it to when it *last saw the page*, not when the job was posted. Fisherman therefore also reads the real posting date from the job page (`datePosted`). If a page has no date, the job is removed 30 days after Fisherman first saw it.
 
@@ -98,17 +111,17 @@ streamlit run app.py
 ```
 When running locally, the app writes to the `data/` folder on your computer. Commit and push it (`git add data && git commit -m "my setup" && git push`) so the daily search sees your setup. Pull before you open the app to get the latest jobs.
 
-### 5. Run the setup wizard
-Open the app, then go through **Setup wizard** → job title or CV → country → sources → schedule. Click **Save**.
+### 5. Set up your search
+Open the app, then go through **Bait & Line** → job title or CV → country → sources → schedule. Click **Save setup**.
 
 ### 6. First search
-In GitHub, go to **Actions → Daily job search → Run workflow**. After that it runs every morning at the hour you picked. You can also click **Run search now** in the app's Settings page.
+In GitHub, go to **Actions → Daily job search → Run workflow**. After that it runs every morning at the hour you picked. You can also press **Cast the line** at the top of the app.
 
 ---
 
 ## Good to know
 - **GitHub Actions minutes:** the workflow wakes up every hour (GitHub can't schedule in your timezone) and only searches once a day, at your hour. That is about 720 minutes a month, within the 2,000 free minutes for private repos.
-- **Hide forever:** set a job's status to `hidden` and it never comes back.
+- **Hide forever:** *Release* a job (or set its status to `hidden` in the Fish Basket table) and it never comes back.
 - **Broken source?** The *Tide Chart* page shows how many jobs each source returned, what you kept from it, and its last error.
 - **Your data:** `data/profile.json`, `data/jobs.json`, `data/watchlist.json`, `data/state.json`. They are plain JSON in your private repo, so you can open them in GitHub.
 - **Be a good citizen:** these sources are free. Fisherman makes a handful of requests a day and links back to the original job ad. Don't turn the schedule up to "every minute".
@@ -124,7 +137,9 @@ Code map:
 - `fisherman/setup/`: CV parsing, title suggestions, location, search strategy
 - `fisherman/collectors/`: one parser per source
 - `fisherman/pipeline/`: dedupe, freshness, title and location rules, deal-breaker flags and salary, source scheduling, feedback, and the daily orchestrator
-- `views/`: Streamlit pages
+- `views/`: Streamlit pages; `fisherman/theme.py`: the pixel-art look (CSS, header, cards); `.streamlit/config.toml`: colours and fonts
+- `fisherman/scene.py`: the animated lake scene. After changing a sprite, run `python -m fisherman.scene` to rewrite `static/scene.svg`
+- `static/fonts/`: Press Start 2P, Pixelify Sans and Nunito, bundled so the app makes no calls to Google Fonts (SIL Open Font License, see `static/fonts/LICENSE.txt`)
 - `sources/registry.yaml`: the list of job boards
 
 Models: setup uses `claude-opus-5-5` (a few calls, once) and daily checks use `claude-haiku-5-5`. Override them with the `FISHERMAN_SETUP_MODEL` / `FISHERMAN_DAILY_MODEL` environment variables.

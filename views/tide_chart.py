@@ -10,10 +10,10 @@ from fisherman.models import iso, utcnow
 from fisherman.pipeline import feedback, scheduling
 from fisherman.pipeline.dealbreakers import FLAG_LABELS
 from fisherman.setup import strategy
+from fisherman import theme
 from fisherman.ui import privacy_banner, storage
 
-st.title("🌊 Tide Chart")
-st.caption("Search analytics: what the daily search found, where it came from, and why jobs were left out.")
+theme.page_header("Tide Chart", "Search analytics: what the daily search found, where it came from, and why jobs were left out.")
 privacy_banner()
 
 s = storage()
@@ -42,7 +42,7 @@ for tip in tips:
 
 if not runs:
     st.info("No search history yet. The chart fills in after the first daily search "
-            "(or run one now from Settings).")
+            "(or press Cast the line at the top).")
     st.stop()
 
 
@@ -185,7 +185,7 @@ if watch:
         column_config={"id": None, "keep daily": st.column_config.CheckboxColumn("Keep daily")})
 else:
     cedited = None
-    st.caption("No watched companies yet - add some on the Company watchlist page.")
+    st.caption("No watched companies yet - add some on the Fishing Spots page.")
 
 if st.button("💾 Save 'Keep daily' choices"):
     keep = set(profile.always_daily)
