@@ -1,16 +1,17 @@
 import streamlit as st
 
 from fisherman.setup.strategy import build_xray_queries, google_url
+from fisherman import theme
 from fisherman.ui import storage
 
-st.title("🔎 Google X-Ray searches")
-st.caption("Ready-made Google searches that look inside company career sites. Click to open in Google. "
+theme.page_header("Sonar", "X-Ray searches: ready-made Google searches that look inside company career sites.")
+st.caption("Click Open to run one in Google. "
            "‘Past month’ uses Google's Tools → Any time → Past month filter. Note: that filter is based on when "
            "Google last saw the page, so always check the date on the job ad itself.")
 
 profile = storage().load_profile()
 if not profile.configured:
-    st.info("Finish the setup wizard first.")
+    st.info("Set up your search in Bait & Line first.")
     st.stop()
 
 past_month = st.toggle("Past month only", value=True)
@@ -28,4 +29,4 @@ for kind, label in groups.items():
 
 st.divider()
 st.markdown("Found a company you like on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor or Personio? "
-            "Add it to the **Company watchlist** and its jobs are checked every day automatically.")
+            "Add it to your **Fishing Spots** and its jobs are checked every day automatically.")

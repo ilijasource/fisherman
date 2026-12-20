@@ -1,0 +1,53 @@
+# Fisherman's look: a moonlit lake at night. Colours and fonts used by every Streamlit widget and chart.
+# The extra pixel-art styling (cards, signs, the animated scene) lives in fisherman/theme.py.
+
+[server]
+enableStaticServing = true   # serves the bundled fonts in static/fonts (no calls to Google Fonts)
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+base = "dark"
+primaryColor = "#ffd86b"            # moon yellow
+backgroundColor = "#0b1026"         # night sky
+secondaryBackgroundColor = "#141b3d"
+textColor = "#eef1ff"
+linkColor = "#7fe3dc"
+linkUnderline = false
+borderColor = "#2c3a7a"
+showWidgetBorder = true
+baseRadius = "none"
+buttonRadius = "none"
+font = "Nunito, sans-serif"
+headingFont = "'Pixelify Sans', Nunito, sans-serif"
+codeFont = "'Source Code Pro', monospace"
+codeBackgroundColor = "#0d1330"
+baseFontSize = 16
+metricValueFontSize = "1.9rem"
+greenColor = "#8be36b"
+blueColor = "#6fb6ff"
+violetColor = "#b3a6ff"
+orangeColor = "#ffa94d"
+redColor = "#ff8b99"
+yellowColor = "#ffd86b"
+# remote / hybrid / on-site first, as checked for contrast on the dark panels
+chartCategoricalColors = ["#26b0aa", "#8f7cf5", "#dc7a30", "#ffd86b", "#ff8bd0", "#6fb6ff", "#8be36b", "#ff8b99"]
+
+[[theme.fontFaces]]
+family = "Nunito"
+url = "app/static/fonts/Nunito.ttf"
+weight = "200 1000"
+
+[[theme.fontFaces]]
+family = "Pixelify Sans"
+url = "app/static/fonts/PixelifySans.ttf"
+weight = "400 700"
+
+[[theme.fontFaces]]
+family = "PressStart2P"   # no spaces or leading digit, so CSS needs no quotes
+url = "app/static/fonts/PressStart2P.ttf"
+weight = 400
+
+[theme.sidebar]
+backgroundColor = "#10163a"

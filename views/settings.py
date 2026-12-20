@@ -2,14 +2,15 @@ import streamlit as st
 
 from fisherman.models import iso, utcnow
 from fisherman.setup import strategy
+from fisherman import theme
 from fisherman.ui import dealbreaker_inputs, privacy_banner, secrets, storage
 
-st.title("⚙️ Settings")
+theme.page_header("Tackle Box", "Settings: titles, location, deal-breakers, sources and schedule.")
 privacy_banner()
 s = storage()
 profile = s.load_profile()
 if not profile.configured:
-    st.info("Finish the setup wizard first.")
+    st.info("Set up your search in Bait & Line first.")
     st.stop()
 
 st.subheader("Titles")
@@ -22,7 +23,7 @@ neg = st.text_input("Exclude titles containing", ", ".join(profile.title_groups.
 profile.title_groups.negative_keywords = [n.strip() for n in neg.split(",") if n.strip()]
 
 st.subheader("Location")
-st.write(f"{profile.location.country_name} ({profile.location.region}) - change it in the setup wizard.")
+st.write(f"{profile.location.country_name} ({profile.location.region}) - change it in Bait & Line.")
 profile.location.include_neighbours = st.toggle(
     f"Match remote jobs restricted to neighbours ({', '.join(profile.location.neighbour_names)})",
     value=profile.location.include_neighbours)
@@ -51,28 +52,29 @@ profile.run_hour_local = c1.slider("Hour", 0, 23, profile.run_hour_local)
 profile.email_to = c2.text_input("Digest email", profile.email_to)
 profile.max_age_days = c3.number_input("Max job age (days)", 7, 60, profile.max_age_days)
 
-if st.button("💾 Save settings", type="primary"):
+if st.button("Save settings", type="primary", icon=":material/save:"):
     profile.xray_queries = strategy.build_xray_queries(profile)
     profile.updated_at = iso(utcnow())
     s.save_profile(profile, "Settings: update profile")
     st.success("Saved")
 
 st.divider()
-st.subheader("Run a search now")
-st.caption("Runs the same search as the daily job, right here. Takes 1-3 minutes.")
+st.subheader("Cast with options")
+st.caption("Runs the same search as the daily job, right here. Takes 1-3 minutes. "
+           "The Cast the line button at the top does the same without the email.")
 c1, c2 = st.columns(2)
 no_email = c1.checkbox("Don't send the email", value=True)
 force_disc = c2.checkbox("Also run company discovery now", value=False)
-if st.button("▶️ Run search now"):
+if st.button("Cast now", icon=":material/phishing:"):
     secrets()
     from fisherman.pipeline.run_daily import run
     with st.spinner("Searching…"):
         res = run(s, send_email=not no_email, force_discovery=force_disc)
     st.success(f"Done: {res.get('stats')}")
 
-st.page_link("views/tide_chart.py", label="See how each source is doing on the Tide Chart", icon="🌊")
+st.page_link("views/tide_chart.py", label="See how each source is doing on the Tide Chart", icon=":material/waves:")
 
 st.divider()
-if st.button("🧭 Re-run the setup wizard (keeps your tracked jobs)"):
+if st.button("Redo Bait & Line (keeps your tracked jobs)", icon=":material/restart_alt:"):
     st.session_state.pop("wiz", None)
     st.switch_page("views/setup.py")
