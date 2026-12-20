@@ -20,11 +20,13 @@ POLLABLE_ATS = {
     "ashby": ["jobs.ashbyhq.com"],
     "workable": ["apply.workable.com"],
     "smartrecruiters": ["jobs.smartrecruiters.com"],
+    "teamtailor": ["teamtailor.com"],
+    "personio": ["jobs.personio.de", "jobs.personio.com"],
 }
 # Other places worth X-Raying by hand (no free API to poll).
 EXTRA_SITES = {
-    "Recruitee / Teamtailor / Personio / BambooHR / Breezy": [
-        "recruitee.com", "teamtailor.com", "jobs.personio.de", "jobs.personio.com", "bamboohr.com/careers", "breezy.hr",
+    "Recruitee / BambooHR / Breezy": [
+        "recruitee.com", "bamboohr.com/careers", "breezy.hr",
     ],
     "LinkedIn job posts": ["linkedin.com/jobs/view"],
     "Wellfound (startups)": ["wellfound.com/jobs"],

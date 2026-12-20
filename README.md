@@ -38,7 +38,7 @@ Every morning (GitHub Actions, free)
 |---|---|
 | Himalayas, Remotive, Jobicy, Remote OK, We Work Remotely, Working Nomads | Remote job boards with free public APIs / RSS |
 | Arbeitnow | Europe-focused jobs API |
-| **Company watchlist** | Company career boards on Greenhouse, Lever, Ashby, Workable and SmartRecruiters. These have free public APIs with real posting dates and remote/hybrid flags. Usually the best source. |
+| **Company watchlist** | Company career boards on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor and Personio. These have free public job feeds (no key) with real posting dates, and most say whether a job is remote or hybrid. Usually the best source. Add a company by pasting a link to one of its job ads; companies on other systems (e.g. Workday, or a custom careers site) can't be watched this way. |
 | **Weekly discovery** (optional) | Runs a few Google X-Ray searches through [Serper](https://serper.dev) (2,500 free searches at signup) to *find* hiring companies and add them to your watchlist. 40 searches a week makes the free credits last about a year. |
 | Hacker News "Who is hiring?" | Monthly thread, good for tech/startups |
 | Niche RSS boards | Picked for your field (e.g. Python.org jobs, design boards). Add your own in `sources/registry.yaml`. |

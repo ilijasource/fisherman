@@ -13,7 +13,8 @@ from rapidfuzz import fuzz
 from ..models import Job
 from .title_match import normalize
 
-PREFERRED = {"greenhouse": 0, "lever": 0, "ashby": 0, "workable": 0, "smartrecruiters": 0, "adzuna": 2}
+PREFERRED = {"greenhouse": 0, "lever": 0, "ashby": 0, "workable": 0, "smartrecruiters": 0, "teamtailor": 0, "personio": 0,
+             "adzuna": 2}
 
 
 def company_key(name: str) -> str:

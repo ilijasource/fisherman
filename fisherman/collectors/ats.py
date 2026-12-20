@@ -1,4 +1,4 @@
-"""Company career boards (ATS) with free public JSON APIs.
+"""Company career boards (ATS) with free public JSON APIs or XML/RSS feeds.
 
 These are the most reliable source: real posting dates, structured
 remote/hybrid/on-site flags, and the job goes straight to the employer.
@@ -8,6 +8,8 @@ X-Ray discovery).
 from __future__ import annotations
 
 import logging
+import re
+import xml.etree.ElementTree as ET
 
 import httpx
 
@@ -173,12 +175,127 @@ def smartrecruiters(ctx: Context, c: WatchCompany) -> list[Job]:
     return parse_smartrecruiters(r.json(), c)
 
 
+# ---------------------------------------------------------------- XML helpers (Teamtailor, Personio)
+def _local(tag: str) -> str:
+    """'{http://ns}city' or 'tt:city' -> 'city' (lower case)."""
+    return tag.rsplit("}", 1)[-1].rsplit(":", 1)[-1].lower()
+
+
+def _child_text(el: ET.Element, name: str) -> str:
+    for c in el:
+        if _local(c.tag) == name:
+            return (c.text or "").strip()
+    return ""
+
+
+# ---------------------------------------------------------------- Teamtailor
+# Public RSS feed of every Teamtailor careers site: https://{company}.teamtailor.com/jobs.rss
+# (documented by Teamtailor; 100 jobs per page, paged with offset/per_page). Besides the
+# standard RSS fields it carries location(s) and a remote status in namespaced elements,
+# so those are read by local name rather than by an exact namespace.
+TT_REMOTE = {"fully": "remote", "remote": "remote", "hybrid": "hybrid", "none": "onsite", "onsite": "onsite"}
+
+
+def parse_teamtailor(xml_text: str, company: WatchCompany) -> list[Job]:
+    root = ET.fromstring(xml_text)
+    out = []
+    for item in root.iter():
+        if _local(item.tag) != "item":
+            continue
+        places, remote = [], ""
+        for el in item.iter():
+            name = _local(el.tag)
+            if "remote" in name and (el.text or "").strip():
+                remote = el.text.strip().lower()
+            elif "location" in name and el is not item:
+                parts = [(c.text or "").strip() for c in el.iter()
+                         if _local(c.tag) in ("name", "city", "country", "location") and (c.text or "").strip()]
+                place = ", ".join(dict.fromkeys(parts))
+                if place and place not in places:
+                    places.append(place)
+        wt = TT_REMOTE.get(remote, "unknown")
+        if wt == "onsite" and not places:
+            wt = "unknown"
+        loc = "; ".join(places)
+        out.append(Job(
+            title=_child_text(item, "title"),
+            company=company.name or company.slug,
+            url=_child_text(item, "link") or _child_text(item, "guid"),
+            source="teamtailor",
+            location_raw=loc + (f" ({wt})" if wt != "unknown" else ""),
+            description=strip_html(_child_text(item, "description")),
+            posted_at=parse_date(_child_text(item, "pubdate")),
+            work_type=wt,
+            remote_hint=True if wt == "remote" else None,
+        ))
+    return out
+
+
+def teamtailor(ctx: Context, c: WatchCompany) -> list[Job]:
+    jobs: list[Job] = []
+    for page in range(5):  # up to 500 jobs
+        r = ctx.http.get(f"https://{c.slug}.teamtailor.com/jobs.rss", params={"per_page": 100, "offset": page * 100})
+        r.raise_for_status()
+        batch = parse_teamtailor(r.text, c)
+        jobs += batch
+        if len(batch) < 100:
+            break
+    return jobs
+
+
+# ---------------------------------------------------------------- Personio
+# Public XML feed of every Personio careers site: https://{company}.jobs.personio.de/xml
+# (documented by Personio, no login). Root <workzag-jobs>, one <position> per job.
+def parse_personio(xml_text: str, company: WatchCompany, host: str = "jobs.personio.de") -> list[Job]:
+    root = ET.fromstring(xml_text)
+    out = []
+    for p in root.iter("position"):
+        pid = _child_text(p, "id")
+        offices = [_child_text(p, "office")]
+        for el in p.iter():
+            if _local(el.tag) == "additionaloffices":
+                offices += [(o.text or "").strip() for o in el]
+        offices = [o for o in dict.fromkeys(offices) if o]
+        loc = ", ".join(offices)
+        wt = "remote" if re.search(r"\bremote\b", loc, re.I) else "unknown"
+        desc = " ".join(
+            f"{_child_text(d, 'name')}: {_child_text(d, 'value')}"
+            for d in p.iter() if _local(d.tag) == "jobdescription"
+        )
+        out.append(Job(
+            title=_child_text(p, "name"),
+            company=_child_text(p, "subcompany") or company.name or company.slug,
+            url=f"https://{company.slug}.{host}/job/{pid}?language=en" if pid else f"https://{company.slug}.{host}/",
+            source="personio",
+            location_raw=loc,
+            description=strip_html(desc),
+            posted_at=parse_date(_child_text(p, "createdat")),
+            work_type=wt,
+            remote_hint=True if wt == "remote" else None,
+            tags=[t for t in (_child_text(p, "department"), _child_text(p, "employmenttype"),
+                              _child_text(p, "schedule")) if t],
+        ))
+    return out
+
+
+def personio(ctx: Context, c: WatchCompany) -> list[Job]:
+    for host in ("jobs.personio.de", "jobs.personio.com"):
+        r = ctx.http.get(f"https://{c.slug}.{host}/xml", params={"language": "en"})
+        if r.status_code == 404:
+            continue
+        r.raise_for_status()
+        return parse_personio(r.text, c, host)
+    raise httpx.HTTPError(f"personio site '{c.slug}' not found")
+
+
 POLLERS = {
     "greenhouse": greenhouse,
     "lever": lever,
     "ashby": ashby,
     "workable": workable,
     "smartrecruiters": smartrecruiters,
+    "teamtailor": teamtailor,
+    "personio": personio,
 }
 
 

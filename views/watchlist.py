@@ -14,12 +14,14 @@ wl = s.load_watchlist()
 
 with st.form("add"):
     url = st.text_input("Paste a job or careers URL",
-                        placeholder="https://jobs.lever.co/examplecompany/… or https://boards.greenhouse.io/examplecompany")
+                        placeholder="https://jobs.lever.co/examplecompany/… or https://examplecompany.teamtailor.com/jobs/…",
+                        help="Open one of the company's job ads and copy the address from your browser.")
     name = st.text_input("Company name (optional)")
     if st.form_submit_button("Add company"):
         found = ats_from_url(url.strip())
         if not found:
-            st.error("Couldn't recognise that URL. Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters.")
+            st.error("Couldn't recognise that URL. Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, "
+                     "Teamtailor (company.teamtailor.com) and Personio (company.jobs.personio.de).")
         else:
             wc = WatchCompany(ats=found[0], slug=found[1], name=name, origin="manual")
             wl[wc.key] = wc
