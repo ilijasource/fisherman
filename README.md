@@ -72,12 +72,13 @@ Every morning (GitHub Actions, free)
 
 ### 1. Make a private copy
 1. On this repo's GitHub page, click **Use this template → Create a new repository**.
-2. Choose **Private**, then click **Create repository**.
+2. Leave **Include all branches** off, and under **Choose hash algorithm** pick **SHA-256** to match this template (otherwise GitHub says *"The repository hash algorithm must match the template's hash algorithm"*).
+3. Choose **Private**, then click **Create repository**.
 
 ### 2. Get your keys
 | Key | Where | Needed? |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | [console.anthropic.com](https://console.anthropic.com) → API keys | Yes (setup + daily checks, cents per month) |
+| `ANTHROPIC_API_KEY` | [console.anthropic.com](https://console.anthropic.com) → API keys → Create key (when asked where it will run, pick *Somewhere else*) | Yes (setup + daily checks, cents per month) |
 | `GMAIL_ADDRESS` + `GMAIL_APP_PASSWORD` | Google Account → Security → 2-Step Verification → **App passwords** | For the email digest |
 | `SERPER_API_KEY` | [serper.dev](https://serper.dev) (free signup credits) | Optional: weekly company discovery |
 | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | [developer.adzuna.com](https://developer.adzuna.com) | Optional: country jobs |
