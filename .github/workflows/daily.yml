@@ -28,7 +28,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # A plain git clone instead of actions/checkout: copies of this template use GitHub's
+      # SHA-256 repository format, which actions/checkout@v4 can't fetch
+      # ("couldn't find remote ref <64-character id>").
+      - name: Get the repo
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --branch "$GITHUB_REF_NAME" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
 
       - uses: actions/setup-python@v5
         with:
